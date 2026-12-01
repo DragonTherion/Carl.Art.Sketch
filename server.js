@@ -211,12 +211,17 @@ app.post('/api/gallery', async (req,res) => {
 /* ---- autenticacion de administrador ---- */
 // Endpoint para resetear el administrador - devuelve un token que se guarda como ADMIN_TOKEN
 app.get('/api/auth/reset', async (req,res) => {
-  const token = uid() + '-' + Date.now();
-  // Esta función solo descarga el token, el servidor actual seguirá usando la auth bcrypt existente
-  const tokenResponse = `=== ADMIN RESET TOKEN ===\nTOKEN=${token}\nEXPIRE=${Math.floor(Date.now() / 1000) + 86400}\n\nIMPORTANTE: Debido a limitaciones del servicio, esta versión usa bcrypt.\nPara usar el token reseteado, edite config oficial del backend.`;
-  res.setHeader('Content-Type', 'text/plain');
-  res.setHeader('Content-Disposition', 'attachment; filename=admin-reset-token.txt');
-  res.send(tokenResponse);
+  try {
+    const crypto = require('crypto');
+    const token = crypto.randomBytes(16).toString('hex') + '-' + Math.floor(Date.now() / 1000);
+    const tokenResponse = `=== ADMIN RESET TOKEN ===\nTOKEN=${token}\nEXPIRE=${Math.floor(Date.now() / 1000) + 86400}\n\nIMPORTANTE: Guarda el TOKEN de arriba en tu .env como ADMIN_TOKEN.`;
+    res.setHeader('Content-Type', 'text/plain');
+    res.setHeader('Content-Disposition', 'attachment; filename=admin-reset-token.txt');
+    res.send(tokenResponse);
+  } catch (err) {
+    console.error('Error generando token:', err);
+    res.status(500).send('Error interno generando el token');
+  }
 });
 
 /* ----- ADICIONAL: Auth basado en TOKEN (ADMIN_TOKEN) ----- */
