@@ -7,3 +7,25 @@ importar_json.js
 init_db.js
 setup_neon.js
 package-lock.json
+
+# Local reset output and one-off development artifacts
+/admin-reset-token.txt
+/debug_log.js
+/fix_admin_full.js
+/fix_admin_v2.js
+/fix_buttons.js
+/fix_editor_final.js
+/fix_final_m.js
+/fix_paleta_final.js
+/patch.js
+/patch_admin.js
+/patch_admin_final.js
+/patch_editor_fields.js
+/patch_materials.js
+/patch_v3.js
+/rebuild_admin.js
+/rebuild_ui_final.js
+/update_admin_final.js
+/js/admin-patch-temp.txt
+/js/admin.js.bak
+/js/tema-inicial.js.fixed.js
