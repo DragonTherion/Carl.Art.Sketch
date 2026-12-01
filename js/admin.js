@@ -750,23 +750,37 @@ function editor(orig) {
       )
     );
 
-    // Helper para secciones colapsables
-    const createCollapsibleSection = (title, content, defaultOpen = true) => {
-      let isOpen = defaultOpen;
-      const contentHost = h('div', { class: 'collapsible-content', style: isOpen ? '' : 'display: none;' }, content);
-      const icon = h('span', { style: 'font-size: 10px; transition: transform 0.2s;' }, isOpen ? '▼' : '►');
-      const header = h('div', { 
-        class: 'collapsible-header', 
-        style: 'display: flex; justify-content: space-between; align-items: center; cursor: pointer; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; user-select: none;',
-        onclick: () => {
-          isOpen = !isOpen;
-          contentHost.style.display = isOpen ? 'block' : 'none';
-          icon.textContent = isOpen ? '▼' : '►';
-        }
-      }, h('label', { class: 'sec-title-pro', style: 'margin:0; cursor:pointer;' }, title), icon);
-
-      return h('div', { class: 'collapsible-section' }, header, contentHost);
+    // ... (dentro de editor)
+    const refreshPreview = () => {
+      const backCard = md.el.querySelector('.back-card-mock');
+      if (backCard) {
+        // Actualizamos dinámicamente la ficha técnica en la vista previa trasera
+        backCard.querySelector('.ficha-tech-list').innerHTML = (m.techs || []).map(t => `<span class="tag">${t}</span>`).join(' ');
+        backCard.querySelector('.ficha-mat-list').innerHTML = (m.materials || []).map(mat => `<li>${mat}</li>`).join('');
+      }
     };
+
+    // Al refrescar el layout, redibujamos el componente de vista previa
+    const refresh = () => {
+       // ... lógica existente ...
+       refreshPreview();
+    };
+
+    // Función auxiliar para secciones colapsables (corregida)
+    const createCollapsibleSection = (title, content, defaultOpen = true) => {
+      const contentHost = h('div', { class: 'collapsible-content', style: defaultOpen ? '' : 'display: none;' }, content);
+      const header = h('div', { 
+        class: 'collapsible-header',
+        style: 'cursor: pointer; padding: 10px 0; border-bottom: 1px solid #ddd;',
+        onclick: (e) => {
+            const isHidden = contentHost.style.display === 'none';
+            contentHost.style.display = isHidden ? 'block' : 'none';
+            e.currentTarget.querySelector('.icon').textContent = isHidden ? '▼' : '▶';
+        }
+      }, h('label', { style: 'font-weight:bold' }, title), h('span', { class: 'icon' }, defaultOpen ? '▼' : '▶'));
+      return h('div', null, header, contentHost);
+    };
+
     return h('div', { class: 'modal-body-content' },
       h('div', { class: 'editor-grid-top' }, colLeft, colRight),
       techSection,
