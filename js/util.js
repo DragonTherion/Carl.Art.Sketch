@@ -70,7 +70,7 @@ function modal({ title, body, actions, wide }) {
   bg.addEventListener('wheel', stopScrollPropagation, { passive: false });
   bg.addEventListener('touchmove', stopScrollPropagation, { passive: false });
 
-  const box = h('div', { class: 'modal', style: wide ? '--mw:960px' : '' }, h('h2', null, title), ...[].concat(body || []), h('div', { class: 'row' }, ...[].concat(actions || [])));
+  const box = h('div', { class: 'modal', style: wide ? '--mw:1080px' : '' }, h('h2', null, title), ...[].concat(body || []), h('div', { class: 'row' }, ...[].concat(actions || [])));
   bg.append(box); document.body.append(bg);
 
   const close = () => { 
