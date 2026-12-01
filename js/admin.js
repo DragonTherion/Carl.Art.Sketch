@@ -176,32 +176,54 @@ function editor(orig) {
       oninput: e => { m.img = e.target.value; refresh(); } 
     });
 
+    // Miniaturas para el frente y el reverso
     const hasImg = !!m.img && safeUrl(m.img);
     const thumbCard = T.cardEl({ ...m, fit: 'contain' }, true);
     const thumbWrapper = h('div', { class: 'mini-thumb-wrapper' }, thumbCard.persp);
 
+    // Miniatura simulada del reverso (Ficha técnica)
+    const backCardMock = h('div', { class: 'card prem bback', style: 'width: 130px; height: 180px; position: relative; border-radius: 10px; overflow: hidden; background: #1a1a1e; border: 1px solid rgba(255,255,255,0.2); display: flex; flex-direction: column; justify-content: space-between; padding: 12px; box-sizing: border-box;' },
+      h('div', { style: 'font-size: 8px; color: #d97706; font-family: var(--disp); letter-spacing: 0.1em;' }, '✦ FICHA ✦'),
+      h('div', { style: 'font-size: 11px; font-weight: bold; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' }, m.title || 'Sin título'),
+      h('div', { style: 'font-size: 8px; color: #94a3b8;' }, m.year || '2026'),
+      h('div', { style: 'font-size: 8px; color: #0284c7; text-align: center; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px;' }, m.gallery || 'GALERÍA I')
+    );
+    const backThumbWrapper = h('div', { class: 'mini-thumb-wrapper', style: 'margin-top: 10px;' }, backCardMock);
+
     // Detailed image info fields as requested
-    const imgInfoBox = h('div', { class: 'imginfo-box-pro' },
-      thumbWrapper,
-      h('div', { class: 'imginfo-details' },
-        h('div', { class: 'tag-row-pro' },
-          h('span', { class: 'tag-blue-pro' }, 'IMG'),
-          h('span', { class: 'tag-blue-pro' }, 'INFO'),
-          h('span', { class: hasImg ? 'status-green-pro' : 'sub-info-text' }, hasImg ? '• Enlace activo' : '• Sin enlace')
-        ),
-        h('p', { class: 'info-txt-pro' }, h('b', null, 'Dimensiones: '), hasImg ? (m.dim || '473 x 640 px') : 'Sin datos'),
-        h('p', { class: 'info-txt-pro' }, h('b', null, 'Kbyte: '), hasImg ? ((m.kb || 142) + ' KB') : '0 KB'),
-        h('p', { class: 'info-txt-pro' }, h('b', null, 'Resolución h. y v.: '), '96 x 96 DPI'),
-        h('p', { class: 'info-txt-pro' }, h('b', null, 'Profundidad en bits: '), '24 bits (sRGB)'),
-        h('p', { class: 'info-txt-pro' }, h('b', null, 'Formato de imagen: '), hasImg ? getFormat(m.img) : 'Desconocido')
+    const imgInfoBox = h('div', { class: 'imginfo-box-pro', style: 'flex-direction: column; align-items: stretch;' },
+      h('div', { style: 'display: flex; gap: 12px; align-items: center;' },
+        thumbWrapper,
+        h('div', { class: 'imginfo-details' },
+          h('div', { class: 'tag-row-pro' },
+            h('span', { class: 'tag-blue-pro' }, 'IMG'),
+            h('span', { class: 'tag-blue-pro' }, 'FRENTE'),
+            h('span', { class: hasImg ? 'status-green-pro' : 'sub-info-text' }, hasImg ? '• Activo' : '• Vacío')
+          ),
+          h('p', { class: 'info-txt-pro' }, h('b', null, 'Dimensiones: '), hasImg ? (m.dim || '473 x 640 px') : 'Sin datos'),
+          h('p', { class: 'info-txt-pro' }, h('b', null, 'Kbyte: '), hasImg ? ((m.kb || 142) + ' KB') : '0 KB'),
+          h('p', { class: 'info-txt-pro' }, h('b', null, 'Formato: '), hasImg ? getFormat(m.img) : 'Desconocido')
+        )
+      ),
+      h('div', { style: 'display: flex; gap: 12px; align-items: center; margin-top: 10px; border-top: 1px solid rgba(0,0,0,0.06); padding-top: 10px;' },
+        backThumbWrapper,
+        h('div', { class: 'imginfo-details' },
+          h('div', { class: 'tag-row-pro' },
+            h('span', { class: 'tag-blue-pro' }, 'FICHA'),
+            h('span', { class: 'tag-blue-pro' }, 'REVERSO'),
+            h('span', { class: 'status-green-pro' }, '• Vista previa reverso')
+          ),
+          h('p', { class: 'info-txt-pro' }, h('b', null, 'Título: '), m.title || 'Sin título'),
+          h('p', { class: 'info-txt-pro' }, h('b', null, 'Galería: '), m.gallery || 'GALERÍA I'),
+          h('p', { class: 'info-txt-pro' }, h('b', null, 'Estado: '), m.state || 'Disponible')
+        )
       )
     );
 
     const colLeft = h('div', { class: 'col-left' },
       h('div', { class: 'fld' }, h('label', null, 'TÍTULO'), titleInp),
       h('div', { class: 'fld' }, h('label', null, 'IMAGEN DE LA OBRA (URL)'), urlInp),
-      imgInfoBox,
-      h('small', { class: 'sub-info-text' }, 'Enlace URL directo a la imagen principal de la obra')
+      imgInfoBox
     );
 
     // -------------------------------------------------------------
@@ -728,9 +750,23 @@ function editor(orig) {
       )
     );
 
-    // -------------------------------------------------------------
-    // COMBINAR TODO EN EL GRID
-    // -------------------------------------------------------------
+    // Helper para secciones colapsables
+    const createCollapsibleSection = (title, content, defaultOpen = true) => {
+      let isOpen = defaultOpen;
+      const contentHost = h('div', { class: 'collapsible-content', style: isOpen ? '' : 'display: none;' }, content);
+      const icon = h('span', { style: 'font-size: 10px; transition: transform 0.2s;' }, isOpen ? '▼' : '►');
+      const header = h('div', { 
+        class: 'collapsible-header', 
+        style: 'display: flex; justify-content: space-between; align-items: center; cursor: pointer; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; user-select: none;',
+        onclick: () => {
+          isOpen = !isOpen;
+          contentHost.style.display = isOpen ? 'block' : 'none';
+          icon.textContent = isOpen ? '▼' : '►';
+        }
+      }, h('label', { class: 'sec-title-pro', style: 'margin:0; cursor:pointer;' }, title), icon);
+
+      return h('div', { class: 'collapsible-section' }, header, contentHost);
+    };
     return h('div', { class: 'modal-body-content' },
       h('div', { class: 'editor-grid-top' }, colLeft, colRight),
       techSection,

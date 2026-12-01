@@ -1,10 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Error</title>
-</head>
-<body>
-<pre>Internal Server Error</pre>
-</body>
-</html>
+=== ADMIN RESET TOKEN ===
+TOKEN=ccc9e62f19edd831fea16bc25fe237bd-1796086538
+EXPIRE=1796172938
+
+IMPORTANTE: Guarda el TOKEN de arriba en tu .env como ADMIN_TOKEN.
