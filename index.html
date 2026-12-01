@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f2f2f3" id="metaTheme">
 <meta name="robots" content="index,follow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' http://localhost:3001 https:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="icon" href="assets/icono.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Questrial&family=Cormorant+Garamond:wght@500&display=swap">
@@ -15,18 +15,24 @@
 <link rel="stylesheet" href="css/tema.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/carta.css">
+<link rel="stylesheet" href="css/holo-effects.css">
 <link rel="stylesheet" href="css/visor.css">
 <link rel="stylesheet" href="css/etiqueta.css">
 <link rel="stylesheet" href="css/insignia.css">
 <link rel="stylesheet" href="css/admin.css">
 <link rel="stylesheet" href="css/filtro.css">
 <link rel="stylesheet" href="css/proteccion.css">
+<link rel="stylesheet" href="css/editor-pro.css">
 </head>
 <body>
 
 <!-- Definiciones compartidas del marco (mismo diseño que el reverso de la carta) -->
 <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true" focusable="false"><defs>
   <radialGradient id="tf_bg" cx=".5" cy=".45" r=".75"><stop offset="0" stop-color="#4a4a50"/><stop offset=".6" stop-color="#2a2a2e"/><stop offset="1" stop-color="#0f0f11"/></radialGradient>
+  <linearGradient id="tf_blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9e6ff"/><stop offset=".48" stop-color="#3184d6"/><stop offset="1" stop-color="#12345d"/></linearGradient>
+  <linearGradient id="tf_black" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a5d64"/><stop offset=".5" stop-color="#202227"/><stop offset="1" stop-color="#050506"/></linearGradient>
+  <linearGradient id="tf_gray" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0f1f3"/><stop offset=".5" stop-color="#a8abb0"/><stop offset="1" stop-color="#5c6066"/></linearGradient>
+  <linearGradient id="tf_rainbow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f94144"/><stop offset=".17" stop-color="#f8961e"/><stop offset=".34" stop-color="#f9c74f"/><stop offset=".5" stop-color="#90be6d"/><stop offset=".67" stop-color="#43aa8b"/><stop offset=".83" stop-color="#577590"/><stop offset="1" stop-color="#9b5de5"/></linearGradient>
   <pattern id="tf_x" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 .5H22M.5 0V22" stroke="#fff" stroke-opacity=".08" stroke-width="1"/></pattern>
 </defs></svg>
 
@@ -39,7 +45,7 @@
     <div class="orn"><i></i><b></b><i></i></div>
   </header>
   <main id="grid"></main>
-  <footer>© <span id="yr" onclick="window.openAdminLogin()" style="cursor:pointer"></span> · Todos los derechos reservados</footer>
+  <footer>© <span id="yr"   style="cursor:pointer"></span> · Todos los derechos reservados</footer>
 </div>
 
 <div id="shield">CONTENIDO PROTEGIDO</div>

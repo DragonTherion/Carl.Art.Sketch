@@ -1,0 +1,180 @@
+:root {
+  --card-aspect: 0.718;
+  --card-radius: 4.55% / 3.5%;
+  --card-scale: 1;
+  --card-opacity: 0;
+  --pointer-x: 50%;
+  --pointer-y: 50%;
+  --pointer-from-left: 0.5;
+  --pointer-from-top: 0.5;
+  --pointer-from-center: 0;
+  --background-x: 50%;
+  --background-y: 50%;
+  --rotate-x: 0deg;
+  --rotate-y: 0deg;
+  --translate-x: 0px;
+  --translate-y: 0px;
+  --foil: url("../img/artist-bg.png");
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  padding: 2rem 1rem;
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at 50% 20%, rgba(73, 86, 150, 0.28), transparent 32rem),
+    #11131a;
+  color: #f7f7fb;
+  font-family: Arial, sans-serif;
+}
+
+h1 {
+  text-align: center;
+  margin: 0 0 1rem;
+}
+
+.effect-label,
+#effect-select {
+  display: block;
+  width: min(400px, calc(100vw - 2rem));
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.effect-label {
+  margin-bottom: 0.5rem;
+  color: #d7d9e3;
+}
+
+#effect-select {
+  box-sizing: border-box;
+  margin-bottom: 1.25rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 0.5rem;
+  font-size: 1rem;
+}
+
+.card {
+  position: relative;
+  width: min(400px, calc(100vw - 2rem));
+  aspect-ratio: 0.718;
+  margin: 0 auto;
+  border-radius: var(--card-radius);
+  background: transparent;
+  isolation: isolate;
+  transition: transform 180ms ease, box-shadow 240ms ease;
+  touch-action: pan-y;
+  perspective: 900px;
+}
+
+.card__translater,
+.card__rotator {
+  width: 100%;
+  height: 100%;
+}
+
+.card__translater {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform:
+    translate3d(var(--translate-x), var(--translate-y), 0)
+    scale(var(--card-scale));
+}
+
+.card__rotator {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--card-radius);
+  transition: transform 120ms ease-out;
+  transform:
+    rotateY(var(--rotate-x))
+    rotateX(var(--rotate-y));
+  transform-style: preserve-3d;
+}
+
+.card .card__rotator > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  border-radius: var(--card-radius);
+}
+
+.card .card__rotator > .card__front {
+  display: block;
+  object-fit: cover;
+  transform: none;
+}
+
+.card .card__rotator > .card__back {
+  display: none;
+}
+
+.card__shine,
+.card__glare {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--card-radius);
+  pointer-events: none;
+  opacity: var(--card-opacity);
+  transition: opacity 220ms ease;
+}
+
+.card__shine {
+  display: grid;
+  z-index: 3;
+  mix-blend-mode: color-dodge;
+  transform: none;
+}
+
+.card__shine::before,
+.card__shine::after {
+  transform: none;
+}
+
+.card__shine::before,
+.card__shine::after,
+.card__glare::before,
+.card__glare::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.card__glare {
+  z-index: 4;
+  mix-blend-mode: overlay;
+  transform: none;
+}
+
+.card.none .card__shine,
+.card.none .card__glare {
+  opacity: 0;
+}
+
+.card.active {
+  z-index: 20;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .card__rotator,
+  .card__shine,
+  .card__glare {
+    transition-duration: 0.01ms;
+  }
+}

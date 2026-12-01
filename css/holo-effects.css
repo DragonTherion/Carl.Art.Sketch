@@ -1,0 +1,94 @@
+@import url("holo-effects-base.css");
+@import url("../effect_holo/css/cards.css");
+@import url("../effect_holo/css/reverse-holo.css");
+@import url("../effect_holo/css/regular-holo.css");
+@import url("../effect_holo/css/cosmos-holo.css");
+@import url("../effect_holo/css/amazing-rare.css");
+@import url("../effect_holo/css/radiant-holo.css");
+@import url("../effect_holo/css/v-regular.css");
+@import url("../effect_holo/css/v-full-art.css");
+@import url("../effect_holo/css/v-star.css");
+@import url("../effect_holo/css/rainbow-holo.css");
+@import url("../effect_holo/css/rainbow-alt.css");
+@import url("../effect_holo/css/artist-full-art.css");
+@import url("../effect_holo/css/artist-gallery-holo.css");
+@import url("../effect_holo/css/artist-gallery-secret-rare.css");
+@import url("../effect_holo/css/artist-gallery-ultra-max.css");
+@import url("../effect_holo/css/artist-gallery-ultra-regular.css");
+@import url("../effect_holo/css/shiny-rare.css");
+@import url("../effect_holo/css/shiny-v.css");
+@import url("../effect_holo/css/shiny-ultra-max.css");
+@import url("../effect_holo/css/ultra-max.css");
+@import url("../effect_holo/css/ultra-secret-rare.css");
+@import url("../effect_holo/css/electric-style.css");
+@import url("../effect_holo/css/pokemon-151.css");
+
+.card.holo-effect-active {
+  --card-opacity: 0.32;
+  --pointer-x: 50%;
+  --pointer-y: 50%;
+  --pointer-from-left: 0.5;
+  --pointer-from-top: 0.5;
+  --pointer-from-center: 0;
+  --background-x: 50%;
+  --background-y: 50%;
+}
+
+.card.holo-effect-active .card__shine,
+.card.holo-effect-active .card__glitter,
+.card.holo-effect-active .card__glare,
+.card.holo-effect-active .card__glare2 {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.card.holo-effect-active .card__glitter {
+  z-index: 2;
+}
+
+.card.holo-effect-active .card__shine {
+  z-index: 3;
+}
+
+.card.holo-effect-active .card__glare {
+  z-index: 4;
+}
+
+.card.holo-effect-active .card__glare2 {
+  z-index: 5;
+}
+
+.card.holo-effect-active > .marco {
+  z-index: 1;
+}
+
+.card.holo-effect-active > .cas {
+  z-index: 7;
+}
+
+.card.holo-effect-active .card__shine::before,
+.card.holo-effect-active .card__shine::after,
+.card.holo-effect-active .card__glitter::before,
+.card.holo-effect-active .card__glitter::after,
+.card.holo-effect-active .card__glare::before,
+.card.holo-effect-active .card__glare::after,
+.card.holo-effect-active .card__glare2::before,
+.card.holo-effect-active .card__glare2::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.viewer .layer.card.holo-effect-active {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  aspect-ratio: auto;
+  border-radius: var(--R, 8px);
+  cursor: default;
+}

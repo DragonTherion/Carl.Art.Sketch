@@ -3,6 +3,87 @@
 'use strict';
 const { h, uid, toast, modal, download } = T;
 const LS = 'tcg_gallery_v1', SS = 'tcg_admin_v1';
+const HOLO_EFFECTS = [
+  { value: 'none', label: 'Sin Efecto' },
+  { value: 'rainbow-alt', label: 'Arcoíris Alternativo' },
+  { value: 'rainbow-holo', label: 'Arcoíris Holográfico' },
+  { value: 'artist-full-art', label: 'Arte Completo de Artista' },
+  { value: 'cosmos-holo', label: 'Cosmos' },
+  { value: 'electric-style', label: 'Estilo Eléctrico' },
+  { value: 'ex-full-art', label: 'Ex Arte Completo' },
+  { value: 'hyper-rare', label: 'Hiperrara' },
+  { value: 'artist-gallery-holo', label: 'Holo de Galería de Artista' },
+  { value: 'reverse-holo', label: 'Holo Inverso' },
+  { value: 'radiant-holo', label: 'Holo Radiante' },
+  { value: 'regular-holo', label: 'Holo Regular' },
+  { value: 'classic', label: 'Holográfico Clásico' },
+  { value: 'shiny-rare', label: 'Rara Brillante' },
+  { value: 'illustration-rare', label: 'Rara de Ilustración' },
+  { value: 'special-illustration-rare', label: 'Rara de Ilustración Especial' },
+  { value: 'amazing-rare', label: 'Rareza Increíble' },
+  { value: 'artist-gallery-secret-rare', label: 'Rareza Secreta de Galería' },
+  { value: 'ultra-max', label: 'Ultra Max' },
+  { value: 'shiny-ultra-max', label: 'Ultra Max Brillante' },
+  { value: 'artist-gallery-ultra-max', label: 'Ultra Max de Galería' },
+  { value: 'ultra-secret-rare', label: 'Ultra Rareza Secreta' },
+  { value: 'v-full-art', label: 'V Arte Completo' },
+  { value: 'shiny-v', label: 'V Brillante' },
+  { value: 'v-regular', label: 'V Regular' },
+  { value: 'artist-gallery-ultra-regular', label: 'V Regular de Galería' },
+  { value: 'v-star', label: 'V Star' }
+];
+const FRAME_PATTERNS = [
+  { value: 'none', label: 'Sin patrón', src: '' },
+  { value: 'abstracto-01', label: 'Abstracto 01', src: 'img/patrones_marco/Abstracto_01.jpg' },
+  { value: 'abstracto-02', label: 'Abstracto 02', src: 'img/patrones_marco/Abstracto_02.jpg' },
+  { value: 'abstracto-03', label: 'Abstracto 03', src: 'img/patrones_marco/Abstracto_03.jpg' },
+  { value: 'abstracto-04', label: 'Abstracto 04', src: 'img/patrones_marco/Abstracto_04.jpg' },
+  { value: 'abstracto-05', label: 'Abstracto 05', src: 'img/patrones_marco/Abstracto_05.jpg' },
+  { value: 'abstracto-06', label: 'Abstracto 06', src: 'img/patrones_marco/Abstracto_06.jpg' },
+  { value: 'abstracto-07', label: 'Abstracto 07', src: 'img/patrones_marco/Abstracto_07.jpg' }
+];
+
+function holoCardAttrs(effect) {
+  const attrs = {};
+  const rarity = {
+    'reverse-holo': 'reverse holo',
+    'ex-full-art': 'ultra rare',
+    'illustration-rare': 'illustration rare',
+    'special-illustration-rare': 'special illustration rare',
+    'hyper-rare': 'hyper rare',
+    'shiny-rare': 'rare shiny'
+  };
+  if (rarity[effect]) attrs['data-rarity'] = rarity[effect];
+  if (effect === 'artist-full-art' || effect === 'v-full-art') attrs['data-subtypes'] = 'supporter';
+  if (effect.indexOf('artist-gallery-') === 0) attrs['data-artist-gallery'] = 'true';
+  return attrs;
+}
+
+function holoCardClasses(effect) {
+  const extra = {
+    'artist-gallery-secret-rare': ['ultra-secret'],
+    'artist-gallery-ultra-regular': ['v-regular']
+  };
+  return [effect].concat(extra[effect] || []);
+}
+
+T.HOLO_EFFECTS = HOLO_EFFECTS;
+T.FRAME_PATTERNS = FRAME_PATTERNS;
+T.holoCardAttrs = holoCardAttrs;
+T.holoCardClasses = holoCardClasses;
+T.setHoloVars = function (el, nx, ny, opacity) {
+  const x = Math.max(0, Math.min(1, (nx + 1) / 2));
+  const y = Math.max(0, Math.min(1, (ny + 1) / 2));
+  const center = Math.max(0, Math.min(1, Math.hypot(nx, ny)));
+  el.style.setProperty('--pointer-x', (x * 100).toFixed(1) + '%');
+  el.style.setProperty('--pointer-y', (y * 100).toFixed(1) + '%');
+  el.style.setProperty('--pointer-from-left', x.toFixed(3));
+  el.style.setProperty('--pointer-from-top', y.toFixed(3));
+  el.style.setProperty('--pointer-from-center', center.toFixed(3));
+  el.style.setProperty('--background-x', (50 + nx * 40).toFixed(1) + '%');
+  el.style.setProperty('--background-y', (50 + ny * 40).toFixed(1) + '%');
+  el.style.setProperty('--card-opacity', String(opacity));
+};
 
 const base = () => ({ updated: 0, site: { title: 'CARL ART SKETCHES', sub: '', copy: '' }, auth: null, works: [] });
 
@@ -42,7 +123,10 @@ function normalizar(o) {
     cats: lista(w.cats), techs: lista(w.techs).map(t => t === 'SCUMBLING' ? 'CIRCULARISMO' : t), palette: paletaOk(w.palette),
     file: String(w.file || '').trim().slice(0, 160), num: String(w.num || '').trim().slice(0, 24), copy: String(w.copy || '').trim().slice(0, 200), dim: String(w.dim || '').slice(0, 30), kb: Math.max(0, Number(w.kb) || 0),
     insignia: w.insignia === 'dorada' ? 'dorada' : 'normal',
-    premium: !!w.premium, fit: w.fit === 'contain' ? 'contain' : 'cover',
+    holoEffect: HOLO_EFFECTS.some(e => e.value === w.holoEffect) ? w.holoEffect : (w.premium ? 'classic' : 'none'),
+    premium: HOLO_EFFECTS.some(e => e.value === w.holoEffect) ? w.holoEffect !== 'none' : !!w.premium,
+    framePattern: FRAME_PATTERNS.some(p => p.value === w.framePattern) ? w.framePattern : 'none',
+    fit: w.fit === 'contain' ? 'contain' : 'cover',
     created: Number(w.created) || Date.now()
   }));
   numerar(d.works);
@@ -52,14 +136,24 @@ function normalizar(o) {
 /* Opciones de las etiquetas (editables en data/opciones.json; estos valores son el respaldo) */
 T.OPC = {
   papel: [
-    'Canson XL Bristol A4 21 x 29,7 cm 160 g',
-    'Canson XL Mix Media 17,8 x 25,4 cm 160 g',
-    'Genérico - A5 148 x 210 mm 160 g',
-    'Genérico - B5 - 176 x 250 mm 160 g',
-    'Genérico - CARTA - 216 x 279 mm 160 g'
+    "Canson XL Bristol - A4 (21 x 297 mm 160 g)",
+    "Canson XL Mix Media - (178 x 254 mm 160 g)",
+    "Genérico - A5 148 x 210 mm 160g)",
+    "Genérico - B5 - (176 x 250 mm  160g)",
+    "Facia Opalina (216 x 279 mm  160g)"
   ],
-  categoria: ['LÁPICES', 'COLORES', 'BOLÍGRAFOS', 'ESTILÓGRAFOS', 'MARCADORES'],
-  tecnicas: ['TRAMADO', 'ACHURADO', 'PUNTILLISMO', 'PERSPECTIVA', 'DIFUMADO', 'CLAROSCURO', 'CIRCULARISMO', 'RAYADO', 'ENMASCARAMIENTO', 'LÍNEA DE CONTORNO', 'ESGRAFIADO']
+  categoria: [
+    "Grafito y Lápices",
+    "Lápices de Colores",
+    "Carboncillos",
+    "Bolígrafos",
+    "Estilógrafos",
+    "Marcadores",
+    "Técnica mixta"
+  ],
+  tecnicas: [
+    "Circulismo", "Puntillismo", "Rayado", "Superposición", "Achurado", "Esfumado", "Trama", "Garabateo", "Difumado", "Escalonado", "Esgrafiado", "PERSPECTIVA"
+  ]
 };
 T.LS = LS; T.SS = SS; T.normalizar = normalizar; T.numerar = numerar;
 T.DB = base(); T.pubUpdated = 0; T.admin = false;
@@ -106,6 +200,15 @@ T.persist = function () {
   if (T.onPersist) T.onPersist();
 };
 T.sinPublicar = () => T.DB.updated > T.pubUpdated;
+
+/* RESET PASSWORD: genera un nuevo token y lo descarga para completar la reconstrucción */
+T.resetPassword = function () {
+  const newToken = uid();
+  const tokenData = { updated: Date.now(), site: T.DB.site, works: T.DB.works, auth: { token: newToken } };
+  const size = download('admin-token.txt', 'TOKEN=' + newToken);
+  if (T.onPersist) T.onPersist();
+  toast('admin-token.txt descargado. Guarda el token y actualiza la configuración para que persista tras reinicio del servidor.');
+};
 
 /* PUBLICAR: descarga data/obras.json listo para reemplazar en tu hosting */
 T.publicar = function () {

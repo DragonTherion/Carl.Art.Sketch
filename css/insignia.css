@@ -1,4 +1,4 @@
-/* ===== Insignia CAS (esquina superior derecha de cada carta). Cambia estos 3 colores para recolorearla. ===== */
+/* ===== Insignia CAS. Cambia estos colores para recolorearla. ===== */
 .cas{--cas-ink:#f4f4f6;--cas-acc:#c8c8ce;--cas-sub:#d9d9de;
   position:absolute;top:1.1%;right:1.8%;width:13.5%;aspect-ratio:1;z-index:3;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
 .cas svg{display:block;width:100%;height:100%;overflow:visible}

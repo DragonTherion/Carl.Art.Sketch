@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="700" viewBox="0 0 500 700">
+  <defs>
+    <symbol id="project-logo" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="30" fill="#1b1b1e" stroke="#d9d9de" stroke-width="2"/>
+      <circle cx="32" cy="32" r="22" fill="none" stroke="#f4f4f6" stroke-width="1.6"/>
+      <circle cx="32" cy="32" r="18" fill="none" stroke="#c8c8ce" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+      <text x="33" y="37" text-anchor="middle" font-family="Georgia,serif" font-size="15" letter-spacing="2" fill="#f4f4f6">CAS</text>
+    </symbol>
+  </defs>
+  <use href="#project-logo" x="9" y="9" width="82" height="82"/>
+  <use href="#project-logo" x="122" y="22" width="56" height="56"/>
+  <use href="#project-logo" x="216" y="16" width="68" height="68"/>
+  <use href="#project-logo" x="322" y="22" width="56" height="56"/>
+  <use href="#project-logo" x="409" y="9" width="82" height="82"/>
+  <use href="#project-logo" x="22" y="122" width="56" height="56"/>
+  <use href="#project-logo" x="109" y="109" width="82" height="82"/>
+  <use href="#project-logo" x="216" y="116" width="68" height="68"/>
+  <use href="#project-logo" x="309" y="109" width="82" height="82"/>
+  <use href="#project-logo" x="422" y="122" width="56" height="56"/>
+  <use href="#project-logo" x="16" y="216" width="68" height="68"/>
+  <use href="#project-logo" x="116" y="216" width="68" height="68"/>
+  <use href="#project-logo" x="209" y="209" width="82" height="82"/>
+  <use href="#project-logo" x="316" y="216" width="68" height="68"/>
+  <use href="#project-logo" x="416" y="216" width="68" height="68"/>
+  <use href="#project-logo" x="22" y="322" width="56" height="56"/>
+  <use href="#project-logo" x="109" y="309" width="82" height="82"/>
+  <use href="#project-logo" x="216" y="316" width="68" height="68"/>
+  <use href="#project-logo" x="309" y="309" width="82" height="82"/>
+  <use href="#project-logo" x="422" y="322" width="56" height="56"/>
+  <use href="#project-logo" x="9" y="409" width="82" height="82"/>
+  <use href="#project-logo" x="122" y="422" width="56" height="56"/>
+  <use href="#project-logo" x="216" y="416" width="68" height="68"/>
+  <use href="#project-logo" x="322" y="422" width="56" height="56"/>
+  <use href="#project-logo" x="409" y="409" width="82" height="82"/>
+  <use href="#project-logo" x="22" y="522" width="56" height="56"/>
+  <use href="#project-logo" x="109" y="509" width="82" height="82"/>
+  <use href="#project-logo" x="216" y="516" width="68" height="68"/>
+  <use href="#project-logo" x="309" y="509" width="82" height="82"/>
+  <use href="#project-logo" x="422" y="522" width="56" height="56"/>
+  <use href="#project-logo" x="16" y="616" width="68" height="68"/>
+  <use href="#project-logo" x="116" y="616" width="68" height="68"/>
+  <use href="#project-logo" x="209" y="609" width="82" height="82"/>
+  <use href="#project-logo" x="316" y="616" width="68" height="68"/>
+  <use href="#project-logo" x="416" y="616" width="68" height="68"/>
+</svg>

@@ -35,8 +35,8 @@
 .pop small{display:block;margin-top:3px;font-size:12px;color:var(--dim)}
 
 .modalbg{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:var(--veil);backdrop-filter:blur(6px);animation:fade .25s both;overflow:auto}
-.modal{width:min(100%,var(--mw,440px));background:linear-gradient(180deg,var(--panel1),var(--panel2));border:1px solid var(--line);border-radius:14px;padding:26px 26px 22px;box-shadow:0 30px 90px var(--sh2);margin:auto}
-.modal h2{font-family:var(--disp);font-size:13px;letter-spacing:.2em;color:var(--acc2);text-transform:uppercase;margin-bottom:18px;font-weight:700}
+.modal { width: min(100%, var(--mw, 440px)); background: linear-gradient(180deg, var(--panel1), var(--panel2)); border: 1px solid var(--line); border-radius: 14px; padding: 26px 26px 22px; box-shadow: 0 30px 90px var(--sh2); margin: auto; }
+.modal h2 { font-family: var(--disp); font-size: 13px; letter-spacing: .2em; color: var(--acc2); text-transform: uppercase; margin-bottom: 18px; font-weight: 700; width: 100%; text-align: center; }
 .modal .row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
 .modal .row .sp{margin-right:auto}
 .fld{margin-bottom:15px}
@@ -98,3 +98,87 @@
 .tabstack{display:grid}
 .tabstack>.tabp{grid-area:1/1;min-width:0}
 .tabstack>.tabp.off{visibility:hidden;pointer-events:none}
+
+/* ----- ESTILOS DE FIDELIDAD TOTAL AL PROTOTIPO ----- */
+.editor-grid-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+.col-full { grid-column: span 2; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.col-left, .col-right { display: flex; flex-direction: column; gap: 12px; }
+
+.imginfo-box {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: #f4f6f8;
+  border: 1px solid #e1e6eb;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+.prev-mini { width: 50px; height: 65px; object-fit: cover; border-radius: 4px; border: 1px solid #ccc; }
+.tag-blue { background: #e0f2fe; color: #0284c7; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 10px; margin-right: 4px; }
+.status-green { color: #16a34a; font-weight: bold; }
+
+.sw-holo { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.lbl-holo { font-weight: bold; color: #d97706; }
+
+.tech-graph-box {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 12px;
+}
+.graph-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.badge-cyan { background: #cff4fc; color: #055160; padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+.graph-canvas { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 16px 0; }
+.node-btn {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 6px 14px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.node-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+  box-shadow: 0 0 8px rgba(2, 132, 199, 0.4);
+}
+.graph-sub { font-size: 10px; color: #64748b; text-align: center; margin: 0; }
+
+.mat-chips-box { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chip-mat { background: #e0f2fe; color: #0369a1; border-radius: 12px; padding: 4px 10px; font-size: 11px; font-weight: bold; }
+.chip-mat b { margin-left: 6px; cursor: pointer; color: #ef4444; }
+
+.inl-add { display: flex; gap: 8px; }
+.inl-add input { flex: 1; }
+.btn-add { background: #e2e8f0; border: none; border-radius: 6px; padding: 0 12px; cursor: pointer; }
+
+.hist-input { width: 100%; height: 70px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; font-family: inherit; }
+
+.pal-swatches { display: flex; flex-wrap: wrap; gap: 8px; background: #94a3b8; padding: 12px; border-radius: 8px; }
+.swatch-box { display: flex; align-items: center; background: #ffffff; padding: 4px; border-radius: 6px; gap: 4px; }
+.swatch-color { width: 20px; height: 20px; border-radius: 4px; display: inline-block; border: 1px solid #ccc; }
+.swatch-box input { width: 65px; border: none; font-size: 11px; font-family: monospace; }
+.swatch-box b { cursor: pointer; color: #64748b; padding: 0 4px; }
+.btn-add-color { background: rgba(255,255,255,0.3); border: 1px dashed #ffffff; color: #ffffff; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-weight: bold; }
+
+/* Corrección de fuentes y layout para fidelidad */
+.fmodal .fpanel { font-family: var(--disp); font-size: 12px; }
+.fmodal input, .fmodal select, .fmodal textarea, .fmodal button { font-family: var(--disp); font-size: 12px; }
+.fmodal label { font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; display: block; }
+.tech-graph-box { max-height: 200px; overflow-y: auto; }
+
+/* Corrección forzada para asegurar visualización */
+.editor-grid-container { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 20px !important; }
+.fld { margin-bottom: 15px !important; }
+.fld label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 12px; }
+.fld input, .fld select, .fld textarea { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; }

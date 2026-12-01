@@ -51,11 +51,38 @@ function toast(t) {
   document.body.append(toastEl); clearTimeout(toastT); toastT = setTimeout(() => toastEl && toastEl.remove(), 4200);
 }
 function modal({ title, body, actions, wide }) {
+  document.body.classList.add('modal-open');
+  document.documentElement.classList.add('modal-open');
+  document.body.style.overflow = 'hidden';
+  document.documentElement.style.overflow = 'hidden';
+
   const bg = h('div', { class: 'modalbg', onpointerdown: e => { if (e.target === bg && !wide) close(); } });
-  const box = h('div', { class: 'modal', style: wide ? '--mw:760px' : '' }, h('h2', null, title), ...[].concat(body || []), h('div', { class: 'row' }, ...[].concat(actions || [])));
+  
+  // Evitar que el evento wheel / scroll se propague a la ventana principal
+  const stopScrollPropagation = e => {
+    const target = e.target;
+    const scrollable = target.closest('.modal-body-content') || target.closest('.modal');
+    if (!scrollable) {
+      e.preventDefault();
+      return;
+    }
+  };
+  bg.addEventListener('wheel', stopScrollPropagation, { passive: false });
+  bg.addEventListener('touchmove', stopScrollPropagation, { passive: false });
+
+  const box = h('div', { class: 'modal', style: wide ? '--mw:960px' : '' }, h('h2', null, title), ...[].concat(body || []), h('div', { class: 'row' }, ...[].concat(actions || [])));
   bg.append(box); document.body.append(bg);
-  const close = () => { bg.remove(); };
-  return { close, el: box };
+
+  const close = () => { 
+    bg.remove(); 
+    if (!document.querySelector('.modalbg')) {
+      document.body.classList.remove('modal-open');
+      document.documentElement.classList.remove('modal-open');
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    }
+  };
+  return { close, el: box, bg };
 }
 function closeModals() { document.querySelectorAll('.modalbg').forEach(m => m.remove()); }
 function download(name, text, type) {

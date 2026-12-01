@@ -32,13 +32,15 @@ function rowToWork(w) {
     file: w.file || '', num: w.num || '', copy: w.copy || '', dim: w.dim || '',
     kb: Number(w.kb) || 0,
     insignia: w.insignia === 'dorada' ? 'dorada' : 'normal',
+    holoEffect: w.holo_effect || (w.premium ? 'classic' : 'none'),
+    framePattern: w.frame_pattern || 'none',
     premium: !!w.premium, fit: w.fit === 'contain' ? 'contain' : 'cover',
     created: Number(w.created) || Date.now()
   };
 }
 
-const WORKS_COLS = 'id, title, "desc", img, year, paper, cats, techs, palette, file, num, copy, dim, kb, insignia, premium, fit, created';
-const WORKS_PH = '($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)';
+const WORKS_COLS = 'id, title, "desc", img, year, paper, cats, techs, palette, file, num, copy, dim, kb, insignia, premium, holo_effect, fit, created, frame_pattern';
+const WORKS_PH = '($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)';
 function workParams(w) {
   return [
     String(w.id).slice(0, 40), String(w.title || '').slice(0, 200), String(w.desc || '').slice(0, 2000),
@@ -49,9 +51,39 @@ function workParams(w) {
     String(w.file || '').slice(0, 160), String(w.num || '').slice(0, 24), String(w.copy || '').slice(0, 200),
     String(w.dim || '').slice(0, 30), Number(w.kb) || 0,
     w.insignia === 'dorada' ? 'dorada' : 'normal', !!w.premium,
-    w.fit === 'contain' ? 'contain' : 'cover', Number(w.created) || Date.now()
+    String(w.holoEffect || (w.premium ? 'classic' : 'none')).slice(0, 40),
+    w.fit === 'contain' ? 'contain' : 'cover', Number(w.created) || Date.now(),
+    String(w.framePattern || 'none').slice(0, 40)
   ];
 }
+
+/* TODO: generador de tokens para reseteo de password (simplificado)
+   Debido a que el backend no puede leer scripts de frontend, esta función descarga el token
+   para que el usuario lo guarde en .env como ADMIN_TOKEN
+*/
+
+/* Endpoint para exportar obras directamente al archivo data/obras.json */
+app.get('/api/exportWorks', async (req,res) => {
+  try {
+    const now = Date.now();
+    const sRes = await pool.query('SELECT title, sub, copy, updated FROM site_settings LIMIT 1');
+    const wRes = await pool.query('SELECT * FROM works ORDER BY created DESC, id ASC');
+    const site = sRes.rows[0] || { title: 'CARL ART SKETCHES', sub: '', copy: '', updated: now };
+    const works = wRes.rows.map(rowToWork);
+    const exportData = {
+      updated: now,
+      site: { title: site.title, sub: site.sub, copy: site.copy },
+      works
+    };
+
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', 'attachment; filename=obras.json');
+    res.send(JSON.stringify(exportData, null, 2));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error al exportar obras' });
+  }
+});
 
 /* ---------- crear tablas + importar data/obras.json la primera vez ---------- */
 async function initDB() {
@@ -81,10 +113,20 @@ async function initDB() {
       dim VARCHAR(30), kb NUMERIC NOT NULL DEFAULT 0,
       insignia VARCHAR(20) NOT NULL DEFAULT 'normal',
       premium BOOLEAN NOT NULL DEFAULT false,
+      holo_effect TEXT NOT NULL DEFAULT 'none',
       fit VARCHAR(20) NOT NULL DEFAULT 'cover',
-      created BIGINT NOT NULL DEFAULT 0
+      created BIGINT NOT NULL DEFAULT 0,
+      frame_pattern TEXT NOT NULL DEFAULT 'none'
     );
     CREATE INDEX IF NOT EXISTS idx_works_created ON works (created DESC);
+  `);
+  await pool.query(`
+    ALTER TABLE works ADD COLUMN IF NOT EXISTS holo_effect TEXT;
+    UPDATE works SET holo_effect = CASE WHEN premium THEN 'classic' ELSE 'none' END
+      WHERE holo_effect IS NULL;
+    ALTER TABLE works ALTER COLUMN holo_effect SET DEFAULT 'none';
+    ALTER TABLE works ALTER COLUMN holo_effect SET NOT NULL;
+    ALTER TABLE works ADD COLUMN IF NOT EXISTS frame_pattern TEXT NOT NULL DEFAULT 'none';
   `);
 
   const { rows } = await pool.query('SELECT COUNT(*)::int AS n FROM site_settings');
@@ -124,29 +166,79 @@ app.get('/api/gallery', async (req,res) => {
 
 app.post('/api/gallery', async (req,res) => {
   try {
-    const { site, works } = req.body || {};
+    const { site, works, refresh } = req.body || {};
     const now = Date.now();
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query('DELETE FROM site_settings');
-      await client.query('INSERT INTO site_settings (title, sub, copy, updated) VALUES ($1,$2,$3,$4)',
-        [(site && site.title) || 'CARL ART SKETCHES', (site && site.sub) || '', (site && site.copy) || '', now]);
-      await client.query('DELETE FROM works');
+      // Actualizar o crear settings
+      const sRes = await client.query('SELECT COUNT(*)::int AS n FROM site_settings');
+      if (sRes.rows[0].n === 0) {
+        await client.query('INSERT INTO site_settings (title, sub, copy, updated) VALUES ($1,$2,$3,$4)',
+          [(site && site.title) || 'CARL ART SKETCHES', (site && site.sub) || '', (site && site.copy) || '', now]);
+      } else {
+        await client.query('UPDATE site_settings SET title = COALESCE($1, title), sub = COALESCE($2, sub), copy = COALESCE($3, copy), updated = $4',
+          [(site && site.title) || 'CARL ART SKETCHES', (site && site.sub) || '', (site && site.copy) || '', now]);
+      }
+      // UPSERT obras para evitar BORRADO total
       const list = Array.isArray(works) ? works : [];
+      let inserted = 0, updated = 0;
       for (const w of list) {
-        await client.query(`INSERT INTO works (${WORKS_COLS}) VALUES ${WORKS_PH}`, workParams(w));
+        try {
+          // ON CONFLICT (id) DO UPDATE actualiza campos existentes, no borra
+          await client.query(`INSERT INTO works (${WORKS_COLS}) VALUES ${WORKS_PH}
+            ON CONFLICT (id) DO UPDATE SET
+              title = EXCLUDED.title, desc = EXCLUDED.desc, img = EXCLUDED.img, year = EXCLUDED.year,
+              paper = EXCLUDED.paper, cats = EXCLUDED.cats, techs = EXCLUDED.techs,
+              palette = EXCLUDED.palette, file = EXCLUDED.file, num = EXCLUDED.num,
+              copy = EXCLUDED.copy, dim = EXCLUDED.dim, kb = EXCLUDED.kb,
+              insignia = EXCLUDED.insignia, premium = EXCLUDED.premium,
+              holo_effect = EXCLUDED.holo_effect, fit = EXCLUDED.fit,
+              created = EXCLUDED.created, frame_pattern = EXCLUDED.frame_pattern`,
+            workParams(w));
+          const conflict = await client.query('SELECT count(*)::int FROM works WHERE id = $1', [w.id]);
+          updated += (conflict.rows[0].count > 0) ? 1 : 0;
+        } catch (e) {
+          console.warn('Error upserting work:', w.id, e.message);
+        }
       }
       await client.query('COMMIT');
-      res.json({ ok: true, updated: now, works: list.length });
+      res.json({ ok: true, updated: now, inserted, updated });
     } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
   } catch (err) { console.error(err); res.status(500).json({ error: 'Error al guardar en la base de datos' }); }
 });
 
 /* ---- autenticacion de administrador ---- */
+// Endpoint para resetear el administrador - devuelve un token que se guarda como ADMIN_TOKEN
+app.get('/api/auth/reset', async (req,res) => {
+  const token = uid() + '-' + Date.now();
+  // Esta función solo descarga el token, el servidor actual seguirá usando la auth bcrypt existente
+  const tokenResponse = `=== ADMIN RESET TOKEN ===\nTOKEN=${token}\nEXPIRE=${Math.floor(Date.now() / 1000) + 86400}\n\nIMPORTANTE: Debido a limitaciones del servicio, esta versión usa bcrypt.\nPara usar el token reseteado, edite config oficial del backend.`;
+  res.setHeader('Content-Type', 'text/plain');
+  res.setHeader('Content-Disposition', 'attachment; filename=admin-reset-token.txt');
+  res.send(tokenResponse);
+});
+
+/* ----- ADICIONAL: Auth basado en TOKEN (ADMIN_TOKEN) ----- */
+function verifyByToken(token) {
+  if (!process.env.ADMIN_TOKEN) return false;
+  const timestamp = process.env.ADMIN_TOKEN.match(/(\d{10})$/);
+  if (!timestamp) return false;
+  const tokenTime = parseInt(timestamp[1], 10);
+  const now = Math.floor(Date.now() / 1000);
+  // Token válido por 24 horas
+  return token === process.env.ADMIN_TOKEN && (now - tokenTime) < 86400;
+}
+
 app.post('/api/auth/verify', async (req,res) => {
   try {
-    const { password } = req.body || {};
+    const { password, token } = req.body || {};
+    // Primero verificar si es auth por token
+    if (token) {
+      return res.json({ ok: verifyByToken(token) });
+    }
+
+    // Mécanismo original: bcrypt
     if (typeof password !== 'string' || !password.length) return res.status(400).json({ ok: false });
     const { rows } = await pool.query('SELECT * FROM admin_auth LIMIT 1');
     if (!rows.length) {

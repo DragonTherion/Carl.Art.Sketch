@@ -25,7 +25,9 @@ function ensure() {
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const isOn = id => id === 'year' ? st.years.length > 0 : st.on.includes(id);
-const match = (n, w) => n.tipo === 'year' ? st.years.includes(w.year) : n.tipo === 'paper' ? w.paper === n.val : n.tipo === 'cat' ? (w.cats || []).includes(n.val) : (w.techs || []).includes(n.val);
+const eq = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
+const has = (arr, val) => (arr || []).some(x => eq(x, val));
+const match = (n, w) => n.tipo === 'year' ? st.years.includes(String(w.year)) : n.tipo === 'paper' ? eq(w.paper, n.val) : n.tipo === 'cat' ? has(w.cats, n.val) : has(w.techs, n.val);
 
 /* grupos = componentes conectados de nodos activos */
 function grupos() {
@@ -43,7 +45,7 @@ T.limpiarFiltro = () => { ensure(); st.on = []; st.edges = []; st.years = []; sa
 
 /* ---------- ventana ---------- */
 const TIPO = { year: 'AÑO', paper: 'PAPEL', cat: 'CATEGORÍA', tech: 'TÉCNICA' };
-const SNAP = 46;                       /* radio del imán (px) */
+const SNAP = 50;                       /* radio del imán (px) */
 const dirOf = s => s === 'l' ? -1 : 1;
 function abrir() {
   ensure(); document.querySelector('.fmodal') && document.querySelector('.fmodal').remove();
@@ -63,7 +65,7 @@ function abrir() {
   const grp = { year: 0, paper: 0, cat: 1, tech: 2 }, row = [0, 0, 0], colX = [30, 340, 650];
   nodes.forEach(n => {
     const mk = s => h('i', { class: 'fport ' + s, 'data-side': s, title: 'Arrastra hasta otro punto para conectar' });
-    const el = h('div', { class: 'fnode t-' + n.tipo + (isOn(n.id) ? ' on' : ''), 'data-id': n.id },
+    const el = h('div', { class: 'fnode node-' + n.tipo + (isOn(n.id) ? ' on' : ''), 'data-id': n.id },
       mk('l'), h('span', { class: 'fk' }, TIPO[n.tipo]), h('span', { class: 'fl' }, n.tipo === 'year' ? 'AÑO' : n.tipo === 'paper' ? n.label.replace(/^PAPEL\s*/, '') : n.label), h('span', { class: 'fs' }), h('b', { class: 'fn' }), mk('r'));
     const c = grp[n.tipo], p = st.pos[n.id] || { x: colX[c], y: 30 + 62 * row[c] }; row[c]++;
     el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; board.append(el); els.set(n.id, el);
@@ -101,7 +103,7 @@ function abrir() {
     }));
   });
 
-  function ptPort(id, s) { const e = els.get(id); return { x: e.offsetLeft + (s === 'l' ? 0 : e.offsetWidth), y: e.offsetTop + e.offsetHeight / 2 }; }
+  function ptPort(id, s) { const e = els.get(id); if(!e) return {x:0,y:0}; return { x: e.offsetLeft + (s === 'l' ? 0 : e.offsetWidth), y: e.offsetTop + e.offsetHeight / 2 }; }
   function cable(p, dp, q, dq) { const k = Math.max(56, Math.abs(q.x - p.x) * .5); return `M${p.x} ${p.y}C${p.x + dp * k} ${p.y} ${q.x + dq * k} ${q.y} ${q.x} ${q.y}`; }
   function lit(id, on) { svg.querySelectorAll('.fedge').forEach(p => { if (p.dataset.a === id || p.dataset.b === id) p.classList.toggle('lit', on); }); }
   function dibujar() {

@@ -1,0 +1,15 @@
+version: "3.8"
+
+services:
+  carl-art-sketches:
+    build: .
+    container_name: carl-art-sketch
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+      - DATABASE_URL=postgresql://neondb_owner:npg_x5CslanBIvY4@ep-dry-hill-beanw834-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+    volumes:
+      - .:/usr/src/app
+      - /usr/src/app/node_modules
+    restart: unless-stopped

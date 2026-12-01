@@ -5,6 +5,18 @@ const K = 3, W = 500, H = 700, FONT = "'Century Gothic','CenturyGothic','Apple G
 const OUT = 'M24 0H476A24 24 0 0 1 500 24V676A24 24 0 0 1 476 700H24A24 24 0 0 1 0 676V24A24 24 0 0 1 24 0Z';
 
 const loadImg = (src, cors) => new Promise((res, rej) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => rej(new Error('img')); i.src = src; });
+async function loadFramePattern(patternValue) {
+  const pattern = T.FRAME_PATTERNS.find(item => item.value === patternValue && item.value !== 'none');
+  if (!pattern) return '';
+  const img = await loadImg(pattern.src, false);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  if (!ctx) throw new Error('No se pudo crear el lienzo para el patrón del marco.');
+  const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+  const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+  ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  return cv.toDataURL('image/jpeg', .9);
+}
 async function loadArt(src) {
   if (!T.safeUrl(src)) return null;
   try { return await loadImg(src, !src.startsWith('data:') && !src.startsWith('img/') && !src.startsWith('./')); } catch (e) { try { return await loadImg(src, false); } catch (e2) { return null; } }
@@ -22,6 +34,7 @@ function wrap(x, s, maxW, size, wt, ls) { const out = []; let cur = ''; for (con
 /* ---------- FRENTE ---------- */
 async function frente(w) {
   const [c, x] = newCanvas(); const art = await loadArt(w.img);
+  const patternImage = await loadFramePattern(w.framePattern);
   x.save(); x.clip(new Path2D(OUT)); x.fillStyle = '#121214'; x.fillRect(0, 0, W, H);
   x.save(); rr(x, 30, 30, 440, 640, 6); x.clip(); x.fillStyle = '#0a0a0c'; x.fillRect(30, 30, 440, 640);
   if (art) { const cw = 440, ch = 640, ar = art.naturalWidth / art.naturalHeight, cr = cw / ch, cover = w.fit !== 'contain'; let dw, dh;
@@ -34,10 +47,10 @@ async function frente(w) {
     if (g) { ['#ff2e63', '#ffb02e', '#f6ff4d', '#2effa5', '#2ec8ff', '#7a5cff', '#ff3df0', '#ff2e63'].forEach((cl, i, a) => g.addColorStop(i / (a.length - 1), cl)); x.fillStyle = g; x.fillRect(0, 0, W, H); }
     x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; const r = x.createRadialGradient(150, 190, 0, 150, 190, 230); r.addColorStop(0, 'rgba(255,255,255,.45)'); r.addColorStop(.3, 'rgba(255,244,225,.14)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, W, H); x.restore(); }
   if (!w.premium) { x.save(); const r = x.createRadialGradient(170, 200, 0, 170, 200, 260); r.addColorStop(0, 'rgba(255,255,255,.32)'); r.addColorStop(.35, 'rgba(255,255,255,.1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, W, H); x.restore(); }
-  const defs = ['tf_bg', 'tf_x'].map(i => document.getElementById(i).outerHTML).join('');
-  const marco = T.marcoSvg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${W * K}" height="${H * K}" `).replace('>', `><defs>${defs}</defs>`);
+  const defs = ['tf_bg', 'tf_blue', 'tf_black', 'tf_gray', 'tf_rainbow', 'tf_x'].map(i => document.getElementById(i).outerHTML).join('');
+  const marcoSvg = T.marcoSvgFor(w.frameColor, w.framePattern, patternImage);
+  const marco = marcoSvg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${W * K}" height="${H * K}" `).replace('>', `><defs>${defs}</defs>`);
   x.drawImage(await svgImg(marco), 0, 0, W, H);
-  x.save(); const bw = W * .135; x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 5; x.shadowOffsetY = 2; x.drawImage(await svgImg(T.insigniaSvg(w.insignia)), W - W * .018 - bw, H * .011, bw, bw); x.restore();
   x.restore(); x.save(); x.clip(new Path2D(OUT)); x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5; x.stroke(new Path2D(OUT)); x.restore();
   return c;
 }
@@ -51,6 +64,9 @@ async function atras(w, info) {
   const m = 15.4, R = 16.8; rr(x, m + 1, m + 1, W - 2 * m - 2, H - 2 * m - 2, R); x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 2; x.stroke();
   rr(x, m + 3.5, m + 3.5, W - 2 * m - 7, H - 2 * m - 7, R - 2); x.strokeStyle = 'rgba(0,0,0,.4)'; x.lineWidth = 3; x.stroke();
   rr(x, m + 5.5, m + 5.5, W - 2 * m - 11, H - 2 * m - 11, R - 4); x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 1; x.stroke();
+
+  const logoSize = 210;
+  x.save(); x.globalAlpha = .24; x.drawImage(await svgImg(T.insigniaSvg(w.insignia)), (W - logoSize) / 2, (H - logoSize) / 2, logoSize, logoSize); x.restore();
 
   const PAD = 35, IW = W - 2 * PAD;
   txt(x, '✦ FICHA TÉCNICA ✦', 250, 42 + 11, 11.9, 400, '#cfcfd5', 4);
@@ -111,7 +127,10 @@ T.exportarCarta = async function (w) {
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   const r = T.safeUrl(w.img) ? await T.infoImg(w) : { dim: '', bytes: 0 };
   const info = { file: T.fileOf(w), num: T.numOf(w), dim: T.fmtDim(w.dim || r.dim), kb: w.kb ? T.fmtKb(w.kb * 1024) : T.fmtKb(r.bytes), copy: T.copyOf(w) };
-  const full = Object.assign({}, w); if (!(full.palette && full.palette.length) && T.safeUrl(w.img)) { try { full.palette = (await T.extraerPaleta(w.img)) || []; } catch (e) {} }
+  const artPalette = T.safeUrl(w.img) ? await T.extraerPaleta(w.img) : null;
+  const frameColor = await T.detectarMarcoObra(w, artPalette);
+  const full = Object.assign({}, w, { frameColor });
+  if (!(full.palette && full.palette.length)) full.palette = artPalette || [];
   const base = slug(w.title);
   const f = await toBlob(await frente(full)); save(f, base + '-FRENTE.png');
   await new Promise(r => setTimeout(r, 450));

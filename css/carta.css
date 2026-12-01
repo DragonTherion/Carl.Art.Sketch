@@ -10,7 +10,7 @@
 .card,.layer,.fwin{--card:#121214;--card2:#242428;--cdim:#a2a2a8}
 .persp{width:100%;perspective:900px;touch-action:pan-y}
 .card{position:relative;width:100%;aspect-ratio:5/7;border-radius:4.8%/3.43%;cursor:pointer;transform-style:flat;outline:none;
-  box-shadow:0 14px 34px var(--sh),0 0 0 1px rgba(var(--acc-rgb),.22);transition:box-shadow .35s;background:var(--card)}
+  box-shadow:0 14px 34px var(--sh),0 0 0 1px rgba(var(--acc-rgb),.22);transition:transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .35s;background:var(--card)}
 .card:focus-visible{box-shadow:0 0 0 2px var(--acc),0 14px 34px var(--sh)}
 .card:not(.prem):hover{box-shadow:0 20px 44px var(--sh2),0 0 0 1px rgba(var(--acc-rgb),.5)}
 
@@ -23,6 +23,10 @@
 /* marco metálico */
 .marco{position:absolute;inset:0;pointer-events:none}
 .marco svg{width:100%;height:100%;display:block}
+.blue-frame .marco svg>path:first-child{fill:url(#tf_blue)}
+.black-frame .marco svg>path:first-child{fill:url(#tf_black)}
+.gray-frame .marco svg>path:first-child{fill:url(#tf_gray)}
+.rainbow-frame .marco svg>path:first-child{fill:url(#tf_rainbow)}
 .card .rim{position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.30),inset 0 0 22px rgba(255,255,255,.10)}
 
 /* reflejo satinado de las cartas sin foil (galería y visor): mancha especular + banda de luz

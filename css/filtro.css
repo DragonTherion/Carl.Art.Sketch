@@ -35,7 +35,7 @@ body.shielded .fmodal{visibility:hidden}
 .fl:empty{display:none}
 .fs{grid-area:s;font:500 11.5px/1.25 var(--disp);letter-spacing:.04em;margin-top:2px}
 .fs:empty{display:none}
-.fnode.t-paper .fs,.fnode.t-year .fs{margin-top:3px;font-size:12px;letter-spacing:.06em;font-weight:600}
+.fnode.node-paper .fs,.fnode.node-year .fs{margin-top:3px;font-size:12px;letter-spacing:.06em;font-weight:600}
 .fn{grid-area:n;min-width:24px;height:24px;padding:0 6px;border-radius:99px;display:grid;place-items:center;font:700 11px/1 var(--disp);background:rgba(var(--acc-rgb),.16);color:var(--acc2)}
 .fnode.on{background:linear-gradient(180deg,var(--acc2),var(--acc));border-color:var(--acc2);color:var(--ink);box-shadow:0 0 0 3px rgba(var(--acc-rgb),.22),0 10px 22px -8px var(--sh2)}
 .fnode.on .fk{color:inherit;opacity:.7}

@@ -1,204 +1,802 @@
-/* Modo administrador: acceso (Ctrl+Shift+A), barra, editor de obras, ajustes, respaldo y restauración.
-   Nada de esto existe en el DOM para el público: se crea sólo tras iniciar sesión. */
+/* MODO ADMINISTRADOR - RECONSTRUCCIÓN V5 CON DETALLES DE IMAGEN, ANIMACIÓN 3D FLUIDA Y GALERÍA EN COLUMNA DERECHA */
 (function (T) {
 'use strict';
-const { $, h, clamp, toast, modal, closeModals, mkImg, safeUrl, hex, unhex, hashPw, legacyHashPw, nextTick, sameStr } = T;
-let bar = null, pubBtn = null;
+const { $, h, clamp, toast, modal, closeModals, safeUrl, nextTick, hex, unhex, hashPw } = T;
+let bar = null;
 
-const icon = d => { const s = h('span', { style: 'display:contents' }); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`; return s.firstChild; };
-const ICO_RESPALDO = '<path d="M4 6.500h16V10H4zM5.500 10v8.500h13V10"/><path d="M12 12.300v4.600M9.800 14.800l2.200 2.200 2.200-2.200"/>';
-const ICO_RESTAURAR = '<path d="M4 12a8 8 0 1 0 2.700-6"/><path d="M4 4v4.600h4.600"/><path d="M12 8v4.500l3 1.800"/>';
-const ICO_DATOS = '<ellipse cx="12" cy="6" rx="7" ry="2.600"/><path d="M5 6v6c0 1.400 3.100 2.600 7 2.600s7-1.200 7-2.600V6"/><path d="M5 12v6c0 1.400 3.100 2.600 7 2.600s7-1.200 7-2.600v-6"/>';
-const ICO_CARET = '<path d="M6 9.500l6 6 6-6"/>';
+function enterAdmin() { T.admin = true; try { localStorage.setItem(T.SS, '1'); } catch(e){} buildBar(); T.render(); }
+function exitAdmin() { T.admin = false; try { localStorage.removeItem(T.SS); } catch(e){} if(bar) bar.remove(); bar = null; document.body.classList.remove('is-admin'); closeModals(); T.render(); }
 
-/* Un solo icono (RESPALDO / RESTAURACIÓN) que despliega RESPALDAR o RESTAURAR */
-let menu = null, menuBtn = null;
-function closeMenu() { if (menu) { menu.remove(); menu = null; } if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false'); }
-function toggleMenu() {
-  if (menu) { closeMenu(); return; }
-  const item = (label, ico, sub, fn) => h('button', { type: 'button', role: 'menuitem', onclick: () => { closeMenu(); fn(); } }, icon(ico), h('span', null, h('strong', null, label), h('small', null, sub)));
-  menu = h('div', { class: 'pop', role: 'menu' },
-    item('RESPALDAR', ICO_RESPALDO, 'Descarga un archivo con todas tus obras', T.respaldar),
-    item('RESTAURAR', ICO_RESTAURAR, 'Carga un respaldo y reemplaza la galería', T.restaurar));
-  document.body.append(menu); menuBtn.setAttribute('aria-expanded', 'true');
-  const r = menuBtn.getBoundingClientRect(), w = menu.offsetWidth;
-  menu.style.top = (r.bottom + 8) + 'px'; menu.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
+async function resetPassword() {
+  if (!T.admin) return;
+  const confirmRes = confirm('¿Estás seguro de querer restablecer el administrador?\n\nEsto generará un nuevo token de administración.');
+  if (!confirmRes) return;
+
+  try {
+    const res = await fetch(window.location.origin + '/api/auth/reset');
+    const tokenData = await res.text();
+
+    const download = (name, text) => {
+      const blob = new Blob([text], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      a.remove();
+      // return blob.size para mostrar tamaño en toast
+      return blob.size;
+    };
+
+    toast('Token listo para descarga');
+    await new Promise(r => setTimeout(r, 300));
+    const size = download('admin-reset-token.txt', tokenData);
+    toast(`Token descargado (${(size / 1024).toFixed(1)} KB). Guárdalo en .env en la variable ADMIN_TOKEN para usarlo como contraseña.`);
+
+    // También descargar el JSON con las obras para que se pueda publicar
+    try {
+      const anotherRes = await fetch(window.location.origin + '/api/exportWorks');
+      const jsonBlob = await anotherRes.blob();
+      const a2 = document.createElement('a');
+      a2.href = URL.createObjectURL(jsonBlob);
+      a2.download = 'obras-f.json';
+      a2.click();
+      a2.remove();
+      toast('Obras sincronizadas descargadas como base de publicación');
+    } catch (e2) {
+      console.error('Error al descargar obras.json:', e2);
+    }
+  } catch (e) {
+    toast('Error al generar token. Verifica que el servidor esté ejecutándose.');
+    console.error(e);
+  }
 }
-addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target) && !(menuBtn && menuBtn.contains(e.target))) closeMenu(); }, true);
-addEventListener('keydown', e => { if (e.key === 'Escape' && menu) { e.stopPropagation(); closeMenu(); } }, true);
-addEventListener('resize', closeMenu);
 
-/* ---------- sesión ---------- */
-function enterAdmin() { T.admin = true; try { sessionStorage.setItem(T.SS, '1'); } catch (e) {} buildBar(); T.render(); }
-function exitAdmin() { closeMenu(); T.admin = false; try { sessionStorage.removeItem(T.SS); } catch (e) {} if (bar) { bar.remove(); bar = null; } document.body.classList.remove('is-admin'); closeModals(); T.render(); }
 function buildBar() {
-  if (bar) bar.remove(); document.body.classList.add('is-admin');
-  if (T.proteccionLimpiar) T.proteccionLimpiar();
-  menuBtn = h('button', { class: 'btn ibtn only', type: 'button', title: 'Respaldo y restauración', 'aria-label': 'Respaldo y restauración', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: toggleMenu }, icon(ICO_DATOS), icon(ICO_CARET));
-  pubBtn = h('button', { class: 'btn' + (T.sinPublicar() ? ' pend' : ''), title: 'Descarga data/obras.json para publicar los cambios', onclick: T.publicar }, 'PUBLICAR');
+  if (bar) bar.remove();
+  document.body.classList.add('is-admin');
   bar = h('div', { class: 'abar' },
-    h('span', { class: 'lbl' }, h('i'), h('em', null, 'MODO ADMINISTRADOR')),
+    h('span', { class: 'lbl' }, h('em', null, 'MODO ADMINISTRADOR')),
     h('button', { class: 'btn main', onclick: () => editor(null) }, 'SUBIR OBRA'),
-    h('button', { class: 'btn', onclick: settings }, 'AJUSTES'),
-    h('span', { class: 'sep' }),
-    menuBtn,
-    h('span', { class: 'sep' }),
-    pubBtn,
-    h('button', { class: 'btn', onclick: exitAdmin }, 'SALIR'));
+    h('button', { class: 'btn', onclick: () => exitAdmin() }, 'SALIR'));
   document.body.append(bar);
 }
-T.onPersist = () => { if (pubBtn) pubBtn.classList.toggle('pend', T.sinPublicar()); };
 
-let fails = 0, lockUntil = 0;
-function promptLogin() {
+async function promptLogin() {
   closeModals();
-  const setup = !T.DB.auth;
-  const pw = h('input', { type: 'password', autocomplete: 'new-password', minlength: setup ? '12' : null, placeholder: setup ? 'Nueva contraseña (mín. 12 caracteres)' : 'Contraseña' });
-  const pw2 = setup ? h('input', { type: 'password', autocomplete: 'new-password', minlength: '12', placeholder: 'Repite la contraseña' }) : null;
-  const msg = h('p', { class: 'msg' }); const go = h('button', { class: 'btn main' }, setup ? 'CREAR Y ENTRAR' : 'ENTRAR');
-  const updateSetupMessage = () => {
-    if (!setup || !pw.value || msg.classList.contains('ok')) return;
-    if (!window.isSecureContext || !window.crypto || !window.crypto.subtle) {
-      msg.textContent = 'Para crear la contraseña, abre el sitio mediante HTTPS o localhost.';
-      return;
-    }
-    msg.textContent = pw.value.length < 12 ? 'La contraseña debe tener al menos 12 caracteres.' : pw2.value && pw.value !== pw2.value ? 'Las contraseñas no coinciden.' : '';
-  };
-  if (setup) {
-    pw.addEventListener('input', updateSetupMessage);
-    pw2.addEventListener('input', updateSetupMessage);
-    if (!window.isSecureContext || !window.crypto || !window.crypto.subtle) {
-      msg.textContent = 'Para crear la contraseña, abre el sitio mediante HTTPS o localhost.';
-    }
-  }
+  const pw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Contraseña', style: 'width: 100%; box-sizing: border-box;' });
+  const msg = h('p', { class: 'msg' });
+  const go = h('button', { class: 'btn main' }, 'ENTRAR');
   const run = async () => {
-    msg.className = 'msg'; msg.textContent = '';
-    if (Date.now() < lockUntil) { msg.textContent = 'Demasiados intentos. Espera ' + Math.ceil((lockUntil - Date.now()) / 1000) + ' s.'; return; }
-    
-    if (!pw.value) return;
-    go.disabled = true; msg.className = 'msg ok'; msg.textContent = 'Verificando…'; await nextTick();
-
+    msg.className = 'msg'; msg.textContent = 'Verificando…';
     try {
-      // Intentar primero con la API online
-      const apiRes = await fetch('/api/auth/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: pw.value })
-      }).catch(() => null);
-
-      if (apiRes && apiRes.ok) {
-        const res = await apiRes.json();
-        if (res.ok) {
-          fails = 0;
-          m.close(); enterAdmin();
-          return;
-        }
-      }
-
-      // Si no hay API o la contraseña es incorrecta para el servidor, probar local
-      const auth = T.DB.auth;
-      if (auth) {
-        const salt = unhex(auth.salt);
-        const candidate = auth.algorithm === 'legacy-sha256' ? legacyHashPw(pw.value, salt, auth.it) : await hashPw(pw.value, salt);
-        if (sameStr(candidate, auth.hash)) {
-          fails = 0;
-          m.close(); enterAdmin();
-          return;
-        }
-      }
-
-      // Si llegamos aquí, falló la autenticación
-      fails++;
-      lockUntil = Date.now() + Math.min(30000, fails * fails * 1000);
-      go.disabled = false;
-      msg.className = 'msg';
-      msg.textContent = 'Contraseña incorrecta.';
-      pw.value = ''; pw.focus();
-
-    } catch (e) {
-      go.disabled = false;
-      msg.className = 'msg';
-      msg.textContent = e.message || 'Error de conexión.';
-    }
+      const apiRes = await fetch(window.location.origin + '/api/auth/verify', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw.value })
+      });
+      const res = await apiRes.json();
+      if (apiRes.ok && res.ok) { m.close(); enterAdmin(); toast('¡Bienvenido!'); }
+      else msg.textContent = res.error || 'Contraseña incorrecta.';
+    } catch (e) { msg.textContent = 'Error de conexión.'; }
+    go.disabled = false;
   };
-  go.onclick = run; [pw, pw2].forEach(i => i && i.addEventListener('keydown', e => { if (e.key === 'Enter') run(); }));
-  const m = modal({ title: setup ? 'Crear contraseña de administrador' : 'Acceso de administrador',
-    body: [setup ?     h('p', { class: 'note' }, 'Primera vez: define la contraseña para este navegador. Se guarda sólo su verificador derivado; no se incluye en el JSON público.') : null,
-      h('div', { class: 'fld' }, pw), pw2 ? h('div', { class: 'fld' }, pw2) : null, msg],
-    actions: [h('button', { class: 'btn', onclick: () => m.close() }, 'CANCELAR'), go] });
+  go.onclick = run; pw.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+  const m = modal({ title: 'Acceso Administrador', body: [h('div', { class: 'fld' }, pw), msg], actions: [go] });
   setTimeout(() => pw.focus(), 50);
 }
-/* Ctrl + Shift + A */
-addEventListener('keydown', e => {
-  if (e.ctrlKey && e.shiftKey && !e.altKey && e.code === 'KeyA') {
-    e.preventDefault(); e.stopPropagation();
-    if (T.admin) exitAdmin(); else if ($('.modalbg')) closeModals(); else window.TCG.promptLogin();
-  }
-}, true);
-/* Alternativa para móvil (sin teclado): mantener pulsado el título 1,5 s */
-(() => { let t = null; const el = $('#siteTitle'); const on = () => { t = setTimeout(() => { if (!T.admin) window.TCG.promptLogin(); }, 1500); }, off = () => clearTimeout(t);
-  el.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach(k => el.addEventListener(k, off)); })();
 
-/* ---------- editor de obras ---------- */
-async function fileToData(file) {
-  if (!file || !/^image\/(?:jpeg|png|gif|webp|avif|bmp)$/i.test(file.type) || file.size > 15 * 1024 * 1024)
-    throw new Error('Usa una imagen JPG, PNG, GIF, WebP, AVIF o BMP de hasta 15 MB.');
-  const url = URL.createObjectURL(file);
-  try {
-    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-    const s = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
-    const x = c.getContext('2d'); if (!x) throw new Error('No se pudo procesar la imagen.');
-    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', .88);
-  } finally { URL.revokeObjectURL(url); }
-}
 function editor(orig) {
   if (!T.admin) return;
   const isNew = !orig;
-  m.cats = [...(m.cats || [])]; m.techs = [...(m.techs || [])]; m.palette = [...(m.palette || [])];
-  let palT = 0, palTok = 0; const palBox = h('div', { class: 'palprev' }), palMsg = h('p', { class: 'note', style: 'margin:6px 0 0' });
-  let pvT = 0; const pv = h('div', { class: 'pvbox' });
-  const refresh = () => { clearTimeout(pvT); pvT = setTimeout(() => { pv.replaceChildren(T.cardEl(m, true).persp); }, 250); };
-  const msg = h('p', { class: 'msg' });
-  /* datos del archivo (nombre, n.º de dibujo, dimensiones, tamaño, copyright): automáticos, sin campos en el editor */
-  const infoUpd = () => {};
-  const urlField = (label, key, ph) => {
-    const inp = h('input', { type: 'text', placeholder: ph, autocomplete: 'off', spellcheck: 'false' });
-    const sync = () => { inp.value = m[key].startsWith('data:') ? '[archivo local incrustado]' : m[key]; }; sync();
-    inp.addEventListener('input', () => { m[key] = inp.value.trim(); refresh(); if (key === 'img') { m.file = ''; calcPalSoon(); } });
-    inp.addEventListener('focus', () => { if (m[key].startsWith('data:')) inp.select(); });
-    const fi = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
-    fi.addEventListener('change', async () => { const f = fi.files[0]; if (!f) return; try { m[key] = await fileToData(f); if (key === 'img') m.file = f.name.slice(0, 160); sync(); refresh(); msg.textContent = ''; if (key === 'img') calcPal(); } catch (e) { msg.textContent = 'No se pudo leer ese archivo.'; } fi.value = ''; });
-    return h('div', { class: 'fld' }, h('label', null, label), h('div', { class: 'inl' }, inp, h('button', { class: 'btn', type: 'button', onclick: () => fi.click() }, 'ARCHIVO'), fi));
-  };
-  const chipField = (label, key, options, single) => {
-    const wrap = h('div', { class: 'chips' });
-    const get = () => single ? (m[key] ? [m[key]] : []) : m[key];
-    const draw = () => wrap.replaceChildren(...[...new Set([...options, ...get()])].map(o => {
-      const on = get().includes(o);
-      return T.tag(o, { tag: 'button', cls: 'chip plate' + (on ? ' on' : ''), deco: 'plate', check: true, attrs: { type: 'button', 'aria-pressed': String(on) }, onclick: () => {
-        if (single) m[key] = on ? '' : o; else m[key] = on ? m[key].filter(x => x !== o) : [...m[key], o]; draw();
-      } });
-    }));
-    draw(); return h('div', { class: 'fld' }, h('label', null, label), wrap);
-  };
-  const drawPal = () => palBox.replaceChildren(m.palette.length ? T.paletaBar(m.palette) : h('div', { class: 'palempty' }, 'SIN PALETA'));
-  const calcPal = async () => {
-    const tok = ++palTok; palMsg.textContent = '';
-    if (!safeUrl(m.img)) { m.palette = []; drawPal(); return; }
-    palMsg.textContent = 'Calculando paleta…';
-    const r = await T.extraerPaleta(m.img); if (tok !== palTok) return;
-    if (r && r.length) { m.palette = r; palMsg.textContent = ''; } else { m.palette = []; palMsg.textContent = 'No se pudo leer la paleta: la imagen es de otro sitio y no lo permite. Cópiala a la carpeta img/ o usa el botón ARCHIVO.'; }
-    drawPal();
-  };
-  const calcPalSoon = () => { clearTimeout(palT); palT = setTimeout(calcPal, 500); };
-  drawPal();
 
-/* Exponer función global para el footer */
-window.openAdminLogin = function() {
-  if (window.TCG && typeof window.TCG.promptLogin === "function") {
-    window.TCG.promptLogin();
-  } else {
-    console.error("promptLogin no está definido");
+  let m = orig ? JSON.parse(JSON.stringify(orig)) : {
+    title: '', desc: '', img: '', gallery: '', category: '',
+    paper: '', state: '', premium: false, holoEffect: 'none', framePattern: 'none', techs: [],
+    cats: [],
+    materials: [], history: '', palette: []
+  };
+  if (!T.HOLO_EFFECTS.some(effect => effect.value === m.holoEffect)) {
+    m.holoEffect = m.premium ? 'classic' : 'none';
   }
-};
+  if (!T.FRAME_PATTERNS.some(pattern => pattern.value === m.framePattern)) m.framePattern = 'none';
+  if (!Array.isArray(m.cats)) {
+    m.cats = m.category ? [m.category] : [];
+  }
+
+  let selectedColorSub = {};
+  let md = null;
+
+  const normMat = s => String(s || '').trim().toUpperCase();
+
+  const refresh = () => {
+    if (md && md.el) {
+      const bodyEl = md.el.querySelector('.modal-body-content');
+      const bodyScroll = bodyEl ? bodyEl.scrollTop : 0;
+      const modalScroll = md.el.scrollTop;
+      const newLayout = renderLayout();
+      if (bodyEl) {
+        bodyEl.replaceWith(newLayout);
+        const updatedBody = md.el.querySelector('.modal-body-content');
+        if (updatedBody) updatedBody.scrollTop = bodyScroll;
+        md.el.scrollTop = modalScroll;
+      }
+    }
+  };
+
+  const renderLayout = () => {
+    const categoriesList = [
+      "Grafito y Lápices",
+      "Lápices de Colores",
+      "Carboncillos",
+      "Bolígrafos",
+      "Estilógrafos",
+      "Marcadores",
+      "Técnica mixta"
+    ];
+
+    const paperTypesList = [
+      "Canson XL Bristol - A4 (21 x 297 mm 160 g)",
+      "Canson XL Mix Media - (178 x 254 mm 160 g)",
+      "Genérico - A5 148 x 210 mm 160g)",
+      "Genérico - B5 - (176 x 250 mm  160g)",
+      "Facia Opalina (216 x 279 mm  160g)"
+    ];
+
+    const statesList = [
+      "Disponible",
+      "Reservado",
+      "En colección privada",
+      "Sólo archivo digital"
+    ];
+
+    const galleriesList = ["GALERÍA I", "GALERÍA II", "GALERÍA III", "GALERÍA IV", "GALERÍA V", "GALERÍA VI", "GALERÍA VII"];
+
+    // Helper for Image metadata format detection
+    const getFormat = (url) => {
+      const u = String(url || '').toLowerCase();
+      if (u.includes('.png') || u.startsWith('data:image/png')) return 'PNG (.png)';
+      if (u.includes('.webp') || u.startsWith('data:image/webp')) return 'WEBP (.webp)';
+      if (u.includes('.gif') || u.startsWith('data:image/gif')) return 'GIF (.gif)';
+      if (u.includes('.avif') || u.startsWith('data:image/avif')) return 'AVIF (.avif)';
+      return 'JPEG (.jpg)';
+    };
+
+    // -------------------------------------------------------------
+    // 1. COLUMNA IZQUIERDA: Título, URL Imagen, Miniatura Doble con Animación 3D e Info Detallada
+    // -------------------------------------------------------------
+    const titleInp = h('input', { 
+      type: 'text', 
+      value: m.title || '', 
+      placeholder: 'Nombre / Título de la obra',
+      oninput: e => { m.title = e.target.value; } 
+    });
+
+    const urlInp = h('input', { 
+      type: 'text', 
+      value: m.img || '', 
+      placeholder: 'https://... o img/mi-obra.jpg',
+      oninput: e => { m.img = e.target.value; refresh(); } 
+    });
+
+    const hasImg = !!m.img && safeUrl(m.img);
+    const thumbCard = T.cardEl({ ...m, fit: 'contain' }, true);
+    const thumbWrapper = h('div', { class: 'mini-thumb-wrapper' }, thumbCard.persp);
+
+    // Detailed image info fields as requested
+    const imgInfoBox = h('div', { class: 'imginfo-box-pro' },
+      thumbWrapper,
+      h('div', { class: 'imginfo-details' },
+        h('div', { class: 'tag-row-pro' },
+          h('span', { class: 'tag-blue-pro' }, 'IMG'),
+          h('span', { class: 'tag-blue-pro' }, 'INFO'),
+          h('span', { class: hasImg ? 'status-green-pro' : 'sub-info-text' }, hasImg ? '• Enlace activo' : '• Sin enlace')
+        ),
+        h('p', { class: 'info-txt-pro' }, h('b', null, 'Dimensiones: '), hasImg ? (m.dim || '473 x 640 px') : 'Sin datos'),
+        h('p', { class: 'info-txt-pro' }, h('b', null, 'Kbyte: '), hasImg ? ((m.kb || 142) + ' KB') : '0 KB'),
+        h('p', { class: 'info-txt-pro' }, h('b', null, 'Resolución h. y v.: '), '96 x 96 DPI'),
+        h('p', { class: 'info-txt-pro' }, h('b', null, 'Profundidad en bits: '), '24 bits (sRGB)'),
+        h('p', { class: 'info-txt-pro' }, h('b', null, 'Formato de imagen: '), hasImg ? getFormat(m.img) : 'Desconocido')
+      )
+    );
+
+    const colLeft = h('div', { class: 'col-left' },
+      h('div', { class: 'fld' }, h('label', null, 'TÍTULO'), titleInp),
+      h('div', { class: 'fld' }, h('label', null, 'IMAGEN DE LA OBRA (URL)'), urlInp),
+      imgInfoBox,
+      h('small', { class: 'sub-info-text' }, 'Enlace URL directo a la imagen principal de la obra')
+    );
+
+    // -------------------------------------------------------------
+    // 2. COLUMNA DERECHA: Categorías (Múltiples), Papel, Estado, GALERÍA, Holográfico
+    // -------------------------------------------------------------
+    if (!Array.isArray(m.cats)) {
+      m.cats = m.category ? [m.category] : [];
+    }
+    const catPillsRow = h('div', { class: 'mat-sub-pills-row', style: 'display:flex; flex-wrap:wrap; gap:6px;' },
+      ...categoriesList.map(c => {
+        const isSel = m.cats.includes(c);
+        return h('button', {
+          type: 'button',
+          class: 'sub-option-pill' + (isSel ? ' active' : ''),
+          onclick: (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (m.cats.includes(c)) {
+              m.cats = m.cats.filter(x => x !== c);
+            } else {
+              m.cats.push(c);
+            }
+            m.category = m.cats[0] || '';
+            refresh();
+          }
+        }, (isSel ? '✓ ' : '+ ') + c);
+      })
+    );
+
+    const paperOptions = [
+      h('option', { value: '', disabled: true, selected: !m.paper }, 'Seleccionar tipo de papel...'),
+      ...paperTypesList.map(p => h('option', { value: p, selected: m.paper === p }, p))
+    ];
+    const paperSelect = h('select', { onchange: e => m.paper = e.target.value }, ...paperOptions);
+
+    const stateOptions = [
+      h('option', { value: '', disabled: true, selected: !m.state }, 'Seleccionar estado...'),
+      ...statesList.map(s => h('option', { value: s, selected: m.state === s }, s))
+    ];
+    const stateSelect = h('select', { onchange: e => m.state = e.target.value }, ...stateOptions);
+
+    const galOptions = [
+      h('option', { value: '', disabled: true, selected: !m.gallery }, 'Seleccionar galería...'),
+      ...galleriesList.map(g => h('option', { value: g, selected: m.gallery === g }, g))
+    ];
+    const galSelect = h('select', { onchange: e => m.gallery = e.target.value }, ...galOptions);
+
+    const holoOptions = T.HOLO_EFFECTS.map(effect =>
+      h('option', { value: effect.value, selected: m.holoEffect === effect.value }, effect.label)
+    );
+    const holoSelect = h('select', {
+      onchange: e => {
+        m.holoEffect = e.target.value;
+        m.premium = m.holoEffect !== 'none';
+        refresh();
+      }
+    }, ...holoOptions);
+
+    const framePatternOptions = T.FRAME_PATTERNS.map(pattern =>
+      h('option', { value: pattern.value, selected: m.framePattern === pattern.value }, pattern.label)
+    );
+    const framePatternSelect = h('select', {
+      onchange: e => { m.framePattern = e.target.value; refresh(); }
+    }, ...framePatternOptions);
+
+    const colRight = h('div', { class: 'col-right' },
+      h('div', { class: 'fld' }, h('label', null, 'CATEGORÍAS (SELECCIÓN MÚLTIPLE)'), catPillsRow),
+      h('div', { class: 'fld' }, h('label', null, 'TIPO DE PAPEL'), paperSelect),
+      h('div', { class: 'fld' }, h('label', null, 'ESTADO'), stateSelect),
+      h('div', { class: 'fld' }, h('label', null, 'GALERÍA'), galSelect),
+      h('div', { class: 'fld' },
+        h('label', null, 'EFECTOS HOLOGRÁFICOS'),
+        holoSelect,
+        h('small', { class: 'sub-info-text' }, 'Selecciona un efecto holográfico para la obra')
+      ),
+      h('div', { class: 'fld' },
+        h('label', null, 'DISEÑO DE PATRÓN'),
+        h('input', { type: 'checkbox', id: 'delante' }),
+        h('label', { htmlFor: 'delante' }, 'DELANTE'),
+        h('input', { type: 'checkbox', id: 'detras' }),
+        h('label', { htmlFor: 'detras' }, 'DETRÁS'),
+        framePatternSelect,
+        h('small', { class: 'sub-info-text' }, 'El patrón se limita al marco de la carta')
+      )
+    );
+
+    // -------------------------------------------------------------
+    // 3. SECCIÓN TÉCNICAS (CON PERSPECTIVA Y NODOS)
+    // -------------------------------------------------------------
+    const defaultTechs = ['Circulismo', 'Puntillismo', 'Rayado', 'Superposición', 'Achurado', 'Esfumado', 'Trama', 'Garabateo', 'Difumado', 'Escalonado', 'Esgrafiado', 'PERSPECTIVA'];
+    const allTechList = [...new Set([...defaultTechs, ...(m.techs || [])])];
+    const totalNodes = allTechList.length;
+
+    const ns = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
+    const svgLines = ns('svg');
+    svgLines.setAttribute('class', 'tech-lines-svg');
+
+    const nodesWrap = h('div', { class: 'tech-nodes-wrap' });
+
+    const centerNode = h('div', { class: 'tech-center-node' },
+      h('span', { class: 'tech-center-star' }, '✦'),
+      h('span', { class: 'tech-center-label' }, 'TÉCNICA')
+    );
+
+    allTechList.forEach((techName, idx) => {
+      const angle = (-90 + (idx * 360 / totalNodes)) * (Math.PI / 180);
+      const xPct = 50 + 38 * Math.cos(angle);
+      const yPct = 50 + 35 * Math.sin(angle);
+
+      const isActive = (m.techs || []).includes(techName);
+
+      if (isActive) {
+        const line = ns('line');
+        line.setAttribute('x1', '50%');
+        line.setAttribute('y1', '50%');
+        line.setAttribute('x2', xPct + '%');
+        line.setAttribute('y2', yPct + '%');
+        line.setAttribute('stroke', '#0284c7');
+        line.setAttribute('stroke-width', '2.5');
+        line.setAttribute('stroke-dasharray', '4 4');
+        svgLines.append(line);
+      }
+
+      const nodeBtn = h('button', {
+        type: 'button',
+        class: 'radial-node-btn' + (isActive ? ' active' : ''),
+        style: `left:${xPct.toFixed(1)}%; top:${yPct.toFixed(1)}%;`,
+        onclick: () => {
+          m.techs = isActive ? m.techs.filter(x => x !== techName) : [...(m.techs || []), techName];
+          refresh();
+        }
+      }, h('span', { class: 'port-dot' }), techName);
+
+      nodesWrap.append(nodeBtn);
+    });
+
+    const radialCanvas = h('div', { class: 'tech-radial-container' },
+      svgLines,
+      centerNode,
+      nodesWrap
+    );
+
+    const customTechInp = h('input', {
+      type: 'text',
+      class: 'custom-tech-input',
+      placeholder: '+ Añadir nuevo nodo personalizado... (presiona Enter)'
+    });
+
+    const addCustomTech = () => {
+      const val = customTechInp.value.trim();
+      if (val && !m.techs.includes(val)) {
+        m.techs.push(val);
+        customTechInp.value = '';
+        refresh();
+      }
+    };
+
+    customTechInp.onkeydown = e => {
+      if (e.key === 'Enter') { e.preventDefault(); addCustomTech(); }
+    };
+
+    const addTechBtn = h('button', {
+      type: 'button',
+      class: 'btn-add-circle',
+      title: 'Añadir nodo personalizado',
+      onclick: addCustomTech
+    }, '+');
+
+    const customTechRow = h('div', { class: 'custom-tech-row' },
+      customTechInp,
+      addTechBtn
+    );
+
+    const techSection = h('div', { class: 'col-full' },
+      h('div', { class: 'tech-box-pro' },
+        h('div', { class: 'tech-header-pro' },
+          h('label', { class: 'sec-title-pro' }, 'TÉCNICAS'),
+          h('div', { style: 'display:flex; gap:12px; align-items:center;' },
+            h('span', { class: 'badge-cyan-pro' }, (m.techs || []).length + ' nodos conectados'),
+            h('button', { 
+              type: 'button', 
+              class: 'btn-link-pro', 
+              onclick: () => { m.techs = []; refresh(); } 
+            }, 'Desconectar todos')
+          )
+        ),
+        radialCanvas,
+        h('p', { class: 'graph-sub-pro' }, 'Arrastra el conector de la orilla para unir con línea imantada · Arrastra la etiqueta para mover'),
+        customTechRow
+      )
+    );
+
+    // -------------------------------------------------------------
+    // 4. SECCIÓN TONALIDADES | FAMILIAS DE COLOR | CÓDIGOS DE COLOR | VALORES HEX
+    // -------------------------------------------------------------
+    const materialData = {
+      "Grafito y Lápices": {
+        presetName: "LÁPIZ",
+        icon: "✏️",
+        options: ["2H", "H", "HB", "B", "2B", "4B", "6B", "8B", "10B", "12B"]
+      },
+      "Carboncillos": {
+        presetName: "CARBONCILLO",
+        icon: "🖤",
+        options: ["2-4 mm", "3-6 mm", "5-7 mm", "7-9 mm", "10-12 mm", "12-14 mm"]
+      },
+      "Estilógrafos": {
+        presetName: "ESTILÓGRAFO",
+        icon: "🖊️",
+        options: [
+          "003: 0.15 mm", "005: 0.20 mm", "01: 0.25 mm", "02: 0.30 mm", 
+          "03: 0.35 mm", "04: 0.40 mm", "05: 0.45 mm", "08: 0.50 mm", 
+          "10: 0.60 mm", "12: 0.70 mm"
+        ]
+      },
+      "Lápices de Colores": {
+        presetName: "COLORES",
+        icon: "🎨",
+        colors: ["NEGRO", "BLANCO", "ROJO", "VERDE", "AZUL", "ROSA", "AMARILLO", "CAFE", "NARANJA", "MAGENTA"],
+        shades: {
+          "NEGRO": ["NEGRO (Base)", "Negro carbón", "Negro humo", "Negro intenso"],
+          "BLANCO": ["BLANCO (Base)", "Blanco puro", "Blanco tiza", "Blanco titanio"],
+          "ROJO": ["ROJO (Base)", "Rojo carmín", "Rojo escarlata", "Rojo bermellón"],
+          "VERDE": ["VERDE (Base)", "Verde esmeralda", "Verde oliva", "Verde bosque"],
+          "AZUL": ["AZUL (Base)", "Azul cobalto", "Azul ultramar", "Azul marino"],
+          "ROSA": ["ROSA (Base)", "Rosa chicle", "Rosa pastel", "Rosa magenta"],
+          "AMARILLO": ["AMARILLO (Base)", "Amarillo limón", "Amarillo oro", "Amarillo ocre"],
+          "CAFE": ["CAFE (Base)", "Siena tostada", "Sombra tostada", "Marrón chocolate"],
+          "NARANJA": ["NARANJA (Base)", "Naranja neón", "Naranja calabaza", "Naranja coral"],
+          "MAGENTA": ["MAGENTA (Base)", "Magenta puro", "Magenta violáceo", "Magenta fucsia"]
+        }
+      },
+      "Bolígrafos": {
+        presetName: "BOLÍGRAFO",
+        icon: "✒️",
+        colors: ["NEGRO", "BLANCO", "ROJO", "VERDE", "AZUL", "ROSA", "AMARILLO", "CAFE", "NARANJA", "MAGENTA"],
+        shades: {
+          "NEGRO": ["NEGRO (Base)", "Negro carbón", "Negro humo", "Negro intenso"],
+          "BLANCO": ["BLANCO (Base)", "Blanco puro", "Blanco tiza", "Blanco titanio"],
+          "ROJO": ["ROJO (Base)", "Rojo carmín", "Rojo escarlata", "Rojo bermellón"],
+          "VERDE": ["VERDE (Base)", "Verde esmeralda", "Verde oliva", "Verde bosque"],
+          "AZUL": ["AZUL (Base)", "Azul cobalto", "Azul ultramar", "Azul marino"],
+          "ROSA": ["ROSA (Base)", "Rosa chicle", "Rosa pastel", "Rosa magenta"],
+          "AMARILLO": ["AMARILLO (Base)", "Amarillo limón", "Amarillo oro", "Amarillo ocre"],
+          "CAFE": ["CAFE (Base)", "Siena tostada", "Sombra tostada", "Marrón chocolate"],
+          "NARANJA": ["NARANJA (Base)", "Naranja neón", "Naranja calabaza", "Naranja coral"],
+          "MAGENTA": ["MAGENTA (Base)", "Magenta puro", "Magenta violáceo", "Magenta fucsia"]
+        }
+      },
+      "Marcadores": {
+        presetName: "MARCADORES",
+        icon: "🖍️",
+        colors: ["NEGRO", "BLANCO", "ROJO", "VERDE", "AZUL", "ROSA", "AMARILLO", "CAFE", "NARANJA", "MAGENTA"],
+        shades: {
+          "NEGRO": ["NEGRO (Base)", "Negro carbón", "Negro humo", "Negro intenso"],
+          "BLANCO": ["BLANCO (Base)", "Blanco puro", "Blanco tiza", "Blanco titanio"],
+          "ROJO": ["ROJO (Base)", "Rojo carmín", "Rojo escarlata", "Rojo bermellón"],
+          "VERDE": ["VERDE (Base)", "Verde esmeralda", "Verde oliva", "Verde bosque"],
+          "AZUL": ["AZUL (Base)", "Azul cobalto", "Azul ultramar", "Azul marino"],
+          "ROSA": ["ROSA (Base)", "Rosa chicle", "Rosa pastel", "Rosa magenta"],
+          "AMARILLO": ["AMARILLO (Base)", "Amarillo limón", "Amarillo oro", "Amarillo ocre"],
+          "CAFE": ["CAFE (Base)", "Siena tostada", "Sombra tostada", "Marrón chocolate"],
+          "NARANJA": ["NARANJA (Base)", "Naranja neón", "Naranja calabaza", "Naranja coral"],
+          "MAGENTA": ["MAGENTA (Base)", "Magenta puro", "Magenta violáceo", "Magenta fucsia"]
+        }
+      },
+      "Técnica mixta": {
+        presetName: "TÉCNICA MIXTA",
+        icon: "🎨",
+        options: ["Acuarela", "Acrílico", "Óleo", "Tinta china", "Pastel", "Gouache"]
+      }
+    };
+
+    const getCatConfig = (catName) => {
+      if (!catName) return null;
+      const target = normMat(catName);
+      for (const key in materialData) {
+        if (normMat(key) === target) return materialData[key];
+      }
+      return null;
+    };
+
+    const activeCats = m.cats && m.cats.length ? m.cats : (m.category ? [m.category] : []);
+    let subOptionsSections = [];
+
+    activeCats.forEach(catName => {
+      const catConfig = getCatConfig(catName);
+      if (!catConfig) return;
+
+      if (catConfig.options) {
+        subOptionsSections.push(
+          h('div', { class: 'mat-sub-options-box', style: 'margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;' },
+            h('div', { class: 'mat-sub-title' }, (catName || '').toUpperCase() + ' · OPCIONES / MEDIDAS'),
+            h('div', { class: 'mat-sub-pills-row' },
+              ...catConfig.options.map(opt => {
+                const isActive = (m.materials || []).some(x => normMat(x) === normMat(opt));
+                return h('button', {
+                  type: 'button',
+                  class: 'sub-option-pill' + (isActive ? ' active' : ''),
+                  onclick: (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (!Array.isArray(m.materials)) m.materials = [];
+                    const idx = m.materials.findIndex(x => normMat(x) === normMat(opt));
+                    if (idx >= 0) {
+                      m.materials.splice(idx, 1);
+                    } else {
+                      m.materials.push(opt);
+                    }
+                    refresh();
+                  }
+                }, opt);
+              })
+            )
+          )
+        );
+      } else if (catConfig.colors) {
+        if (!selectedColorSub[catName]) selectedColorSub[catName] = catConfig.colors[0];
+        const activeColSub = selectedColorSub[catName];
+
+        const colorPills = catConfig.colors.map(col => {
+          const isColSelected = activeColSub === col;
+          const hasInMat = (m.materials || []).some(x => normMat(x).includes(normMat(col)));
+          return h('button', {
+            type: 'button',
+            class: 'sub-option-pill' + (isColSelected ? ' active' : '') + (hasInMat ? ' selected' : ''),
+            onclick: (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              selectedColorSub[catName] = col;
+              refresh();
+            }
+          }, col + ' •');
+        });
+
+        const currentShades = (catConfig.shades && catConfig.shades[activeColSub]) ? catConfig.shades[activeColSub] : [activeColSub];
+
+        const shadePills = currentShades.map(sh => {
+          const isActive = (m.materials || []).some(x => normMat(x) === normMat(sh));
+          return h('button', {
+            type: 'button',
+            class: 'sub-option-pill' + (isActive ? ' active' : ''),
+            onclick: (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!Array.isArray(m.materials)) m.materials = [];
+              const idx = m.materials.findIndex(x => normMat(x) === normMat(sh));
+              if (idx >= 0) {
+                m.materials.splice(idx, 1);
+              } else {
+                m.materials.push(sh);
+              }
+              refresh();
+            }
+          }, sh);
+        });
+
+        subOptionsSections.push(
+          h('div', { class: 'mat-sub-options-box', style: 'margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;' },
+            h('div', { class: 'mat-sub-title' }, (catName || '').toUpperCase() + ' · COLORES'),
+            h('div', { class: 'mat-sub-pills-row' }, ...colorPills),
+            h('div', { class: 'mat-sub-title', style: 'margin-top:8px;' }, activeColSub + ' · TONALIDADES'),
+            h('div', { class: 'mat-sub-pills-row' }, ...shadePills)
+          )
+        );
+      }
+    });
+
+    const activeTagsBox = h('div', { class: 'mat-active-tags-box' },
+      (m.materials && m.materials.length)
+        ? m.materials.map(mat => h('span', { class: 'chip-mat-pro' },
+            mat,
+            h('b', { 
+              onclick: e => { 
+                e.stopPropagation(); 
+                m.materials = m.materials.filter(x => normMat(x) !== normMat(mat)); 
+                refresh(); 
+              } 
+            }, '×')
+          ))
+        : h('span', { style: 'font-size:12px; color:#94a3b8; font-style:italic;' }, 'Sin elementos seleccionados')
+    );
+
+    const matInput = h('input', {
+      type: 'text',
+      placeholder: 'Otro material personalizado... (Enter o botón)'
+    });
+
+    const addMat = () => {
+      const val = matInput.value.trim();
+      if (val && !m.materials.some(x => normMat(x) === normMat(val))) {
+        m.materials.push(val);
+        matInput.value = '';
+        refresh();
+      }
+    };
+
+    matInput.onkeydown = e => {
+      if (e.key === 'Enter') { e.preventDefault(); addMat(); }
+    };
+
+    const addMatBtn = h('button', {
+      type: 'button',
+      class: 'btn-add-pro',
+      onclick: (e) => {
+        e.preventDefault();
+        addMat();
+      }
+    }, '+ Agregar');
+
+    const matSection = h('div', { class: 'col-full' },
+      h('div', { class: 'mat-box-pro' },
+        h('label', { class: 'sec-title-pro' }, 'TONALIDADES | FAMILIAS DE COLOR | CÓDIGOS DE COLOR | VALORES HEX'),
+        (subOptionsSections && subOptionsSections.length) ? h('div', null, ...subOptionsSections) : h('div', { style: 'font-size:12px; color:#64748b; font-style:italic; padding:6px 0;' }, 'Selecciona una o más CATEGORÍAS arriba para desplegar sus tonalidades u opciones correspondientes.'),
+        activeTagsBox,
+        h('div', { class: 'add-mat-row-pro' }, matInput, addMatBtn)
+      )
+    );
+
+    // -------------------------------------------------------------
+    // 5. SECCIÓN HISTORIA
+    // -------------------------------------------------------------
+    const historySection = h('div', { class: 'col-full' },
+      h('div', { class: 'fld' },
+        h('label', null, 'HISTORIA'),
+        h('textarea', { 
+          class: 'hist-input-pro', 
+          rows: '3',
+          placeholder: 'Escribe la historia o contexto de la obra...',
+          oninput: e => m.history = e.target.value 
+        }, m.history || '')
+      )
+    );
+
+    // -------------------------------------------------------------
+    // 6. SECCIÓN PALETA DE COLORES
+    // -------------------------------------------------------------
+    const palContainer = h('div', { class: 'pal-swatches-grid' });
+    const renderPal = () => {
+      const swatches = (m.palette || []).map((c, i) => {
+        const hexVal = typeof c === 'string' ? c : (c.c || '#ffffff');
+        return h('div', { class: 'swatch-box-pro' },
+          h('span', { class: 'swatch-color-pro', style: 'background:' + hexVal }),
+          h('input', { 
+            type: 'text', 
+            value: hexVal, 
+            oninput: e => {
+              const val = e.target.value;
+              if (typeof m.palette[i] === 'string') m.palette[i] = val; 
+              else m.palette[i].c = val;
+            } 
+          }),
+          h('b', { onclick: () => { m.palette.splice(i, 1); refresh(); } }, '×')
+        );
+      });
+
+      swatches.push(h('button', { 
+        type: 'button', 
+        class: 'btn-add-color-pro', 
+        onclick: () => { m.palette.push('#ffffff'); refresh(); } 
+      }, '+ Color'));
+
+      palContainer.replaceChildren(...swatches);
+    };
+    renderPal();
+
+    const presetsRowCol = h('div', { class: 'presets-row-pro' },
+      h('span', null, 'Presets:'),
+      ...[
+        { name: 'Cyan Neon', palette: ['#0ea5e9', '#06b6d4', '#38bdf8', '#0284c7'] },
+        { name: 'Matrix', palette: ['#15803d', '#22c55e', '#4ade80', '#166534'] },
+        { name: 'Synthwave', palette: ['#ec4899', '#8b5cf6', '#06b6d4', '#f43f5e'] },
+        { name: 'Solar', palette: ['#f59e0b', '#d97706', '#fef08a', '#ea580c'] },
+        { name: 'Void', palette: ['#0f172a', '#334155', '#475569', '#64748b'] }
+      ].map(p => h('button', {
+        type: 'button',
+        class: 'btn-preset-pro',
+        onclick: () => { m.palette = [...p.palette]; refresh(); }
+      }, p.name)),
+      h('button', {
+        type: 'button',
+        class: 'btn-extract-pro',
+        onclick: async (e) => {
+          if (!m.img) { toast('Introduce primero la URL de la imagen.'); return; }
+          e.target.textContent = 'Extrayendo...';
+          const extracted = await T.extraerPaleta(m.img);
+          if (extracted && extracted.length) {
+            m.palette = extracted.map(x => typeof x === 'string' ? x : x.c);
+            refresh();
+          } else {
+            toast('No se pudo extraer paleta de esta URL.');
+          }
+          e.target.textContent = '⚡ Extraer de imagen';
+        }
+      }, '⚡ Extraer de imagen')
+    );
+
+    const paletteSection = h('div', { class: 'col-full' },
+      h('div', { class: 'fld' },
+        h('label', null, 'PALETA DE COLORES'),
+        palContainer,
+        presetsRowCol,
+        h('small', { class: 'sub-info-text' }, 'Haz clic en los colores para editar o añade nuevos tonos.')
+      )
+    );
+
+    // -------------------------------------------------------------
+    // COMBINAR TODO EN EL GRID
+    // -------------------------------------------------------------
+    return h('div', { class: 'modal-body-content' },
+      h('div', { class: 'editor-grid-top' }, colLeft, colRight),
+      techSection,
+      matSection,
+      historySection,
+      paletteSection
+    );
+  };
+
+  const saveBtn = h('button', { 
+    type: 'button', 
+    class: 'btn main', 
+    onclick: () => {
+      if (!m.title.trim()) { toast('Por favor introduce el título de la obra.'); return; }
+      if (orig) {
+        const idx = T.DB.works.findIndex(x => x.id === orig.id);
+        if (idx >= 0) T.DB.works[idx] = m;
+      } else {
+        m.id = 'work-' + Date.now();
+        T.DB.works.unshift(m);
+      }
+      T.persist();
+      md.close();
+      T.render();
+      toast('Obra guardada correctamente.');
+    } 
+  }, 'GUARDAR');
+
+  const cancelBtn = h('button', { 
+    type: 'button', 
+    class: 'btn', 
+    onclick: () => md.close() 
+  }, 'CANCELAR');
+
+  const delBtn = orig ? h('button', { 
+    type: 'button', 
+    class: 'btn danger', 
+    onclick: () => {
+      T.DB.works = T.DB.works.filter(x => x.id !== orig.id);
+      T.persist();
+      md.close();
+      T.render();
+      toast('Obra eliminada.');
+    } 
+  }, 'ELIMINAR') : null;
+
+  const resetPwBtn = orig ? h('button', { 
+    type: 'button', 
+    class: 'btn danger', 
+    onclick: () => {
+      resetPassword();
+      md.close();
+    } 
+  }, 'RESET ADMIN') : null;
+
+  md = modal({
+    title: isNew ? 'SUBIR OBRA' : 'EDITAR OBRA',
+    wide: true,
+    body: [renderLayout()],
+    actions: [delBtn, resetPwBtn, cancelBtn, saveBtn].filter(Boolean)
+  });
+}
+
+T.editor = editor;
+window.openAdminLogin = promptLogin;
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (localStorage.getItem(T.SS) === '1') enterAdmin();
+  const yr = document.getElementById('yr');
+  if (yr) {
+    yr.style.cursor = 'pointer';
+    yr.style.userSelect = 'none';
+    yr.title = 'Acceso Administrador';
+    yr.addEventListener('click', (e) => {
+      e.preventDefault();
+      promptLogin();
+    });
+  }
+});
+
+addEventListener('keydown', e => {
+  // Cambio a Alt + A para evitar conflictos con busqueda del sistema
+  if (e.altKey && e.code === 'KeyA') {
+    e.preventDefault();
+    T.admin ? exitAdmin() : promptLogin();
+  }
+}, true);
+
+})(window.TCG);

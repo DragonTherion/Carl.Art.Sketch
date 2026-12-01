@@ -17,7 +17,19 @@ const MARCO_SVG = `<svg viewBox="0 0 500 700" preserveAspectRatio="none" aria-hi
 <rect x="29" y="29" width="442" height="642" rx="7" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
 </svg>`;
 T.marcoSvg = MARCO_SVG;
-T.marco = () => { const d = h('div', { class: 'marco', 'aria-hidden': 'true' }); d.innerHTML = MARCO_SVG; return d; };
+const FRAME_GRADIENTS = { blue: 'tf_blue', black: 'tf_black', gray: 'tf_gray', rainbow: 'tf_rainbow' };
+let framePatternId = 0;
+T.marcoSvgFor = (color, pattern, imageSource) => {
+  const gradient = FRAME_GRADIENTS[color];
+  let svg = gradient ? MARCO_SVG.replace('fill="url(#tf_bg)"', `fill="url(#${gradient})"`) : MARCO_SVG;
+  const asset = T.FRAME_PATTERNS.find(item => item.value === pattern && item.value !== 'none');
+  if (!asset) return svg;
+  const clipId = 'frame-pattern-clip-' + (++framePatternId);
+  const layer = `<defs><clipPath id="${clipId}" clipPathUnits="userSpaceOnUse"><path clip-rule="evenodd" fill-rule="evenodd" d="${OUT} ${WIN}"/></clipPath></defs><image href="${imageSource || asset.src}" x="0" y="0" width="500" height="700" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})" opacity=".82"/>`;
+  return svg.replace('<path fill-rule="evenodd" fill="url(#tf_x)"', `${layer}<path fill-rule="evenodd" fill="url(#tf_x)"`);
+};
+T.marcoSvgRainbow = T.marcoSvgFor('rainbow');
+T.marco = pattern => { const d = h('div', { class: 'marco', 'aria-hidden': 'true' }); d.innerHTML = T.marcoSvgFor(null, pattern); return d; };
 
 /* ---- foil ---- */
 /* ---- foil ---- */

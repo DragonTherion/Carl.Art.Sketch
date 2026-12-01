@@ -1,0 +1,34 @@
+/*
+
+  TRAINER GALLERY (V)
+	some styles inherited from v-full-art.css
+
+*/
+
+
+
+
+/*
+
+  SHINE LAYERS
+
+*/
+
+
+
+
+
+
+
+/*
+
+  GLARE LAYERS
+
+*/    
+
+
+.card[class*="v-regular"][data-artist-gallery="true"] .card__glare {
+
+  opacity: calc(var(--card-opacity)*.4);
+
+}

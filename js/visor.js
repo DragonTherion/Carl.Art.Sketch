@@ -46,6 +46,10 @@ function viewerKeys(e) { if (e.key === 'Escape') { e.preventDefault(); closeView
 function openViewer(w, src) {
   closeViewer(true); gyro.ask();
   const ov = h('div', { class: 'viewer' }); const prem = !!w.premium;
+  const effect = w.holoEffect || (prem ? 'classic' : 'none');
+  const cssHolo = prem && effect !== 'classic' && effect !== 'none';
+  const holoCardAttrs = cssHolo ? T.holoCardAttrs(effect) : {};
+  const holoCardClasses = cssHolo ? T.holoCardClasses(effect) : [];
   ov.append(h('button', { class: 'vclose', 'aria-label': 'Cerrar', onclick: () => closeViewer() }, '✕'));
   addEventListener('keydown', viewerKeys, true);
 
@@ -55,8 +59,12 @@ function openViewer(w, src) {
   const front = h('section', { class: 'vface' }), back = h('section', { class: 'vface' });
 
   /* frente: ilustración + marco TCG + (foil) + canto, todo en un mismo plano */
-  const F1 = h('div', { class: 'layer' }, h('div', { class: 'fwin' }, mkImg(w.img, w.fit)), T.marco(), T.insignia(w.insignia));
-  const F2 = prem ? h('div', { class: 'layer shine' }, ...T.shineKids(), h('canvas')) : null;
+  const faceClass = 'layer' + (cssHolo ? ' card holo-effect-active ' + holoCardClasses.join(' ') : '');
+  const fwin = h('div', { class: 'fwin' }, mkImg(w.img, w.fit));
+  const holoLayers = cssHolo ? [h('div', { class: 'card__glitter' }), h('div', { class: 'card__shine' }), h('div', { class: 'card__glare' }), h('div', { class: 'card__glare2' })] : [];
+  const F1 = h('div', { class: faceClass, ...holoCardAttrs }, fwin, ...holoLayers, T.marco(w.framePattern));
+  T.detectarMarcoObra(w).then(frame => { if (frame) F1.classList.add(frame + '-frame'); });
+  const F2 = prem && effect === 'classic' ? h('div', { class: 'layer shine' }, ...T.shineKids(), h('canvas')) : null;
   if (F2) F1.append(F2);
   /* sin TCG premium: reflejo satinado (brillo blanco suave) que se desliza al mover la carta */
   const G1 = prem ? null : h('i', { class: 'gloss' }); if (G1) F1.append(G1);
@@ -64,7 +72,7 @@ function openViewer(w, src) {
   front.append(F1);
 
   /* reverso: ficha técnica */
-  const B1 = h('div', { class: 'layer bback' });
+  const B1 = h('div', { class: 'layer bback' + (cssHolo ? ' card holo-effect-active ' + holoCardClasses.join(' ') : ''), ...holoCardAttrs });
   const fila = (lbl, vals) => vals.length ? h('div', { class: 'frow' }, h('b', null, lbl), h('div', { class: 'fchips' }, ...vals.map(v => T.tag(v, { cls: 'fchip fplate', deco: 'plate' })))) : null;
   const filas = [fila('AÑO', w.year ? [w.year] : []), fila('PAPEL', w.paper ? [w.paper] : []), fila('CATEGORÍA', w.cats || []), fila('TÉCNICAS', w.techs || [])].filter(Boolean);
   /* paleta de colores: la guardada con la obra o, si falta, la calculada al abrir */
@@ -79,9 +87,13 @@ function openViewer(w, src) {
   const B2 = h('div', { class: 'layer bwin' }, h('small', null, '✦ FICHA TÉCNICA ✦'), h('h4', null, w.title || 'Sin título'),
     h('div', { class: 'ficha' }, ...filas, ...(filas.length || (w.palette && w.palette.length) ? [] : [h('div', { class: 'nomat' }, 'SIN DATOS', 'REGISTRADOS')]), palHost),
     finfo);
-  const B3 = prem ? h('div', { class: 'layer shine' }, ...T.shineKids(), h('canvas')) : null;
+  const reverseLogo = T.insignia(w.insignia);
+  reverseLogo.classList.add('reverse-logo');
+  const B3 = prem && effect === 'classic' ? h('div', { class: 'layer shine' }, ...T.shineKids(), h('canvas')) : null;
   const G2 = prem ? null : h('i', { class: 'gloss' });
-  B1.append(B2); if (B3) B1.append(B3); if (G2) B1.append(G2); B1.append(h('i', { class: 'vedge' }));
+  B1.append(reverseLogo, B2);
+  if (cssHolo) B1.append(h('div', { class: 'card__shine' }), h('div', { class: 'card__glare' }));
+  if (B3) B1.append(B3); if (G2) B1.append(G2); B1.append(h('i', { class: 'vedge' }));
   back.append(B1);
 
   flip.append(front, back); tilt.append(flip); stage.append(tilt);
@@ -135,7 +147,10 @@ function openViewer(w, src) {
     const int = clamp(Math.hypot(nx, ny), 0, 1) * .65 + .35;
     if (!prem) { const g = fVis ? G1 : G2, gx = fVis ? nx : -nx, s = g.style; s.setProperty('--gx', (50 + gx * 46).toFixed(1) + '%'); s.setProperty('--gy', (50 + ny * 46).toFixed(1) + '%'); s.setProperty('--gb', (50 + gx * 60).toFixed(1) + '%'); s.setProperty('--gi', (.4 + clamp(Math.hypot(nx, ny), 0, 1) * .6).toFixed(3)); }
     if (prem) {
-      if (fVis) { T.setVars(F2, 50 + nx * 48, 50 + ny * 48, nx * 140 + ny * 90 + t * 9, int, 50 + nx * 40 - ny * 10, 50 + ny * 40); T.drawGlitter(fctx, fcv, GF, nx, ny, int, t); }
+      if (cssHolo) {
+        const face = fVis ? F1 : B1, hx = fVis ? nx : -nx;
+        T.setHoloVars(face, hx, ny, 0.72);
+      } else if (fVis) { T.setVars(F2, 50 + nx * 48, 50 + ny * 48, nx * 140 + ny * 90 + t * 9, int, 50 + nx * 40 - ny * 10, 50 + ny * 40); T.drawGlitter(fctx, fcv, GF, nx, ny, int, t); }
       else { const bx = -nx; T.setVars(B3, 50 + bx * 48, 50 + ny * 48, bx * 140 + ny * 90 + t * 9, int, 50 + bx * 40 - ny * 10, 50 + ny * 40); T.drawGlitter(bctx, bcv, GB, bx, ny, int, t); }
     }
     raf = requestAnimationFrame(loop);

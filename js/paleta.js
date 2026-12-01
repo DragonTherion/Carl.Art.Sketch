@@ -4,6 +4,7 @@
 'use strict';
 const { h } = T;
 const hex2 = n => n.toString(16).padStart(2, '0');
+const paletteCache = new Map();
 
 function cortePorMediana(px, n) {
   const boxes = [px];
@@ -43,6 +44,52 @@ T.extraerPaleta = function (src, count = 6) {
     };
     im.src = u;
   });
+};
+
+function colorInfo(hex, weight) {
+  if (typeof hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(hex) || weight < 5) return null;
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+  if (max === 0 || delta / max < .2) return null;
+  let hue;
+  if (max === r) hue = 60 * (((g - b) / delta) % 6);
+  else if (max === g) hue = 60 * ((b - r) / delta + 2);
+  else hue = 60 * ((r - g) / delta + 4);
+  return { hue: (hue + 360) % 360, weight };
+}
+
+function isPencilMedium(metadata) {
+  const values = metadata.map(value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+  if (values.some(value => /\blapices de colores\b|\blapiz de color\b/.test(value))) return false;
+  return values.some(value => /\b(?:grafito|lapiz|lapices)\b/.test(value));
+}
+
+function classifyFrame(palette, metadata) {
+  const colors = (palette || []).map(x => colorInfo(x.c, Number(x.p) || 0)).filter(Boolean).sort((a, b) => b.weight - a.weight);
+  const hues = [];
+  for (const color of colors) {
+    if (!hues.some(hue => Math.min(Math.abs(hue - color.hue), 360 - Math.abs(hue - color.hue)) < 35)) hues.push(color.hue);
+  }
+  if (hues.length > 1) return 'rainbow';
+  if (isPencilMedium(metadata)) return 'gray';
+  if (!palette) return null;
+  if (!colors.length) return 'black';
+  return colors[0].hue >= 185 && colors[0].hue <= 260 ? 'blue' : 'gray';
+}
+
+T.detectarMarco = function (src, metadata = []) {
+  const u = T.safeUrl(src); if (!u) return Promise.resolve(classifyFrame(null, metadata));
+  if (!paletteCache.has(u)) paletteCache.set(u, T.extraerPaleta(u));
+  return paletteCache.get(u).then(palette => classifyFrame(palette, metadata));
+};
+
+T.detectarMarcoObra = function (work) {
+  if (!work) return Promise.resolve(null);
+  const metadata = [work.cats, work.techs, work.category, work.technique, work.materials]
+    .flatMap(value => Array.isArray(value) ? value : [value])
+    .filter(Boolean);
+  if (arguments.length > 1) return Promise.resolve(classifyFrame(arguments[1], metadata));
+  return T.detectarMarco(work.img, metadata);
 };
 
 /* Barra horizontal: cada color ocupa un tramo proporcional a su presencia (con un mínimo para que se vea) */

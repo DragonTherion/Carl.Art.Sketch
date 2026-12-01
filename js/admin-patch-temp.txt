@@ -1,0 +1,2 @@
+  
+const resetPwBtn = orig ? h('button', { type: 'button', class: 'btn danger', onclick: () = T.resetPassword(); md.close(); toast('Token generado. Descarga admin-reset-token.txt'); } }, 'RESET ADMIN') : null; 

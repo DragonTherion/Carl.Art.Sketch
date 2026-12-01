@@ -9,7 +9,7 @@ const S = { tx: 0, ty: 0, x: 0, y: 0, ts: scrollY, sc: scrollY, run: false, prev
 function kick() { if (!S.run) { S.run = true; S.prev = performance.now(); requestAnimationFrame(frame); } }
 addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; S.tx = (e.clientX / innerWidth - .5) * 2; S.ty = (e.clientY / innerHeight - .5) * 2; kick(); }, { passive: true });
 document.documentElement.addEventListener('mouseleave', () => { S.tx = 0; S.ty = 0; kick(); });
-addEventListener('scroll', () => { S.ts = scrollY; kick(); }, { passive: true }); addEventListener('resize', kick);
+addEventListener('scroll', e => { S.ts = scrollY; kick(); e.preventDefault(); }, { passive: false }); addEventListener('resize', kick);
 if (grid && 'MutationObserver' in window) new MutationObserver(kick).observe(grid, { childList: true });
 
 function frame(now) {
