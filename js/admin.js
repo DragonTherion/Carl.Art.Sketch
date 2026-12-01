@@ -182,10 +182,10 @@ function editor(orig) {
     const thumbWrapper = h('div', { class: 'mini-thumb-wrapper' }, thumbCard.persp);
 
     // Miniatura simulada del reverso (Ficha técnica)
-    const backCardMock = h('div', { class: 'card prem bback', style: 'width: 130px; height: 180px; position: relative; border-radius: 10px; overflow: hidden; background: #1a1a1e; border: 1px solid rgba(255,255,255,0.2); display: flex; flex-direction: column; justify-content: space-between; padding: 12px; box-sizing: border-box;' },
+    const backCardMock = h('div', { class: 'card prem bback back-card-mock', style: 'width: 130px; height: 180px; position: relative; border-radius: 10px; overflow: hidden; background: #1a1a1e; border: 1px solid rgba(255,255,255,0.2); display: flex; flex-direction: column; justify-content: space-between; padding: 12px; box-sizing: border-box;' },
       h('div', { style: 'font-size: 8px; color: #d97706; font-family: var(--disp); letter-spacing: 0.1em;' }, '✦ FICHA ✦'),
-      h('div', { style: 'font-size: 11px; font-weight: bold; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' }, m.title || 'Sin título'),
-      h('div', { style: 'font-size: 8px; color: #94a3b8;' }, m.year || '2026'),
+      h('div', { class: 'ficha-tech-list', style: 'font-size: 8px; color: #fff;' }),
+      h('ul', { class: 'ficha-mat-list', style: 'font-size: 8px; color: #fff; padding-left: 15px;' }),
       h('div', { style: 'font-size: 8px; color: #0284c7; text-align: center; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px;' }, m.gallery || 'GALERÍA I')
     );
     const backThumbWrapper = h('div', { class: 'mini-thumb-wrapper', style: 'margin-top: 10px;' }, backCardMock);
