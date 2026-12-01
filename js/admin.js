@@ -7,6 +7,58 @@ let bar = null;
 function enterAdmin() { T.admin = true; try { localStorage.setItem(T.SS, '1'); } catch(e){} buildBar(); T.render(); }
 function exitAdmin() { T.admin = false; try { localStorage.removeItem(T.SS); } catch(e){} if(bar) bar.remove(); bar = null; document.body.classList.remove('is-admin'); closeModals(); T.render(); }
 
+function bindPreviewTilt(stage, card) {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  let tx = 0, ty = 0, x = 0, y = 0, vx = 0, vy = 0;
+  let hovering = false, raf = 0, previous = 0;
+  const animate = now => {
+    const dt = Math.min(0.05, Math.max(0.001, (now - previous) / 1000));
+    previous = now;
+    vx += (90 * (tx - x) - 12 * vx) * dt;
+    vy += (90 * (ty - y) - 12 * vy) * dt;
+    x += vx * dt;
+    y += vy * dt;
+
+    if (!hovering && Math.abs(x) < 0.004 && Math.abs(y) < 0.004 && Math.abs(vx) < 0.01 && Math.abs(vy) < 0.01) {
+      card.style.transform = '';
+      card.style.boxShadow = '';
+      raf = 0;
+      return;
+    }
+
+    card.style.transform = `rotateX(${(-y * 14).toFixed(2)}deg) rotateY(${(x * 14).toFixed(2)}deg) scale(${(1 + .04 * (hovering ? 1 : Math.abs(x) + Math.abs(y) > .05 ? 1 : 0)).toFixed(3)})`;
+    card.style.boxShadow = `${(-x * 18).toFixed(1)}px ${(22 - y * 14).toFixed(1)}px 44px var(--sh2), 0 0 0 1px rgba(var(--acc-rgb),.5)`;
+    raf = requestAnimationFrame(animate);
+  };
+  const start = () => {
+    if (!raf) {
+      previous = performance.now();
+      raf = requestAnimationFrame(animate);
+    }
+  };
+  const move = event => {
+    if (event.pointerType === 'touch' && !hovering && event.buttons === 0) return;
+    const rect = stage.getBoundingClientRect();
+    tx = clamp(((event.clientX - rect.left) / rect.width - .5) * 2, -1, 1);
+    ty = clamp(((event.clientY - rect.top) / rect.height - .5) * 2, -1, 1);
+    hovering = true;
+    start();
+  };
+  const leave = () => {
+    tx = 0;
+    ty = 0;
+    hovering = false;
+    start();
+  };
+
+  stage.addEventListener('pointermove', move);
+  stage.addEventListener('pointerdown', move);
+  stage.addEventListener('pointerleave', leave);
+  stage.addEventListener('pointercancel', leave);
+  stage.addEventListener('pointerup', event => { if (event.pointerType === 'touch') leave(); });
+}
+
 async function resetPassword() {
   if (!T.admin) return;
   const confirmRes = confirm('¿Estás seguro de querer restablecer el administrador?\n\nEsto generará un nuevo token de administración.');
@@ -103,6 +155,7 @@ function editor(orig) {
 
   let selectedColorSub = {};
   let md = null;
+  let syncBackPreview = () => {};
 
   const normMat = s => String(s || '').trim().toUpperCase();
 
@@ -131,13 +184,106 @@ function editor(orig) {
       "Marcadores",
       "Técnica mixta"
     ];
+    const svgNode = (tag, attrs) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      Object.entries(attrs).forEach(([name, value]) => node.setAttribute(name, value));
+      return node;
+    };
+    const makeIconSvg = (...shapes) => {
+      const icon = svgNode('svg', {
+      viewBox: '0 0 24 24',
+      class: 'category-icon-svg',
+      'aria-hidden': 'true',
+      focusable: 'false'
+      });
+      const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+      icon.append(...shapes.map(([tag, attrs]) => svgNode(tag, { ...stroke, ...attrs })));
+      return icon;
+    };
+    const categoryIcons = {
+      "Grafito y Lápices": makeIconSvg(
+        ['path', { d: 'm5 19 1.2-4.2L17.4 3.6a2.1 2.1 0 0 1 3 3L9.2 17.8 5 19Z' }],
+        ['path', { d: 'm15.8 5.2 3 3' }],
+        ['path', { d: 'M6.2 14.8 9.2 17.8' }]
+      ),
+      "Lápices de Colores": makeIconSvg(
+        ['path', { d: 'm8 5 3 3-1 12H6L5 8l3-3Z' }],
+        ['path', { d: 'M5.2 8h5.6M6.3 17h3.4' }],
+        ['path', { d: 'm17 4 3 3-1 13h-4L14 7l3-3Z' }],
+        ['path', { d: 'M14.2 7h5.6M15.3 17h3.4' }]
+      ),
+      "Carboncillos": makeIconSvg(
+        ['path', { d: 'M8 4h5v12l-2.5 5L8 16V4Z' }],
+        ['path', { d: 'M8 7h5M8 10h5' }],
+        ['path', { d: 'M17 5h3v11l-1.5 4L17 16V5Z' }],
+        ['path', { d: 'M17 8h3' }]
+      ),
+      "Bolígrafos": makeIconSvg(
+        ['path', { d: 'm8 4 9 9-8.5 8.5L4 22l.5-4.5L13 9' }],
+        ['path', { d: 'm11 7 6-6 6 6-6 6' }],
+        ['path', { d: 'm4.5 17.5 4 4' }]
+      ),
+      "Estilógrafos": makeIconSvg(
+        ['path', { d: 'M12 3 20 11 12 21 4 11l8-8Z' }],
+        ['path', { d: 'M4 11h16M9 11l3 10 3-10' }],
+        ['path', { d: 'M10 5 7 8M14 5l3 3' }]
+      ),
+      "Marcadores": makeIconSvg(
+        ['path', { d: 'm8 4 4 4-7 11-2 1 1-3L8 4Z' }],
+        ['path', { d: 'm8 4 3-3 4 4-3 3' }],
+        ['path', { d: 'm17 7 4 4-7 9-3-3 6-10Z' }],
+        ['path', { d: 'm17 7 2-3 4 4-2 3' }]
+      ),
+      "Técnica mixta": makeIconSvg(
+        ['path', { d: 'M20.5 13.5A8.5 8.5 0 1 1 12 3.5c4.7 0 8.5 3.8 8.5 8.5 0 1.1-.9 2-2 2H17a2 2 0 0 0-2 2c0 1.1.9 2 2 2' }],
+        ['circle', { cx: 8, cy: 10, r: 1 }],
+        ['circle', { cx: 12, cy: 7, r: 1 }],
+        ['circle', { cx: 16, cy: 10, r: 1 }],
+        ['path', { d: 'm17 19 3-3 3 3-3 3-3-3Z' }]
+      )
+    };
 
-    const paperTypesList = [
-      "Canson XL Bristol - A4 (21 x 297 mm 160 g)",
-      "Canson XL Mix Media - (178 x 254 mm 160 g)",
-      "Genérico - A5 148 x 210 mm 160g)",
-      "Genérico - B5 - (176 x 250 mm  160g)",
-      "Facia Opalina (216 x 279 mm  160g)"
+    const paperSizes = [
+      {
+        value: "Canson XL Bristol - A4 (21 x 297 mm 160 g)",
+        short: "A4",
+        tooltip: "Canson XL Bristol · A4\n210 × 297 mm · 160 g",
+        width: 26,
+        height: 37,
+        matches: value => /\bA4\b|210\s*x\s*297|21\s*x\s*29,7\s*cm/i.test(value || '')
+      },
+      {
+        value: "Canson XL Mix Media - (178 x 254 mm 160 g)",
+        short: "MIX",
+        tooltip: "Canson XL Mix Media\n178 × 254 mm · 160 g",
+        width: 24,
+        height: 34,
+        matches: value => /Mix Media|178\s*x\s*254/i.test(value || '')
+      },
+      {
+        value: "Genérico - A5 148 x 210 mm 160g)",
+        short: "A5",
+        tooltip: "Papel genérico · A5\n148 × 210 mm · 160 g",
+        width: 21,
+        height: 30,
+        matches: value => /\bA5\b|148\s*x\s*210/i.test(value || '')
+      },
+      {
+        value: "Genérico - B5 - (176 x 250 mm  160g)",
+        short: "B5",
+        tooltip: "Papel genérico · B5\n176 × 250 mm · 160 g",
+        width: 23,
+        height: 33,
+        matches: value => /\bB5\b|176\s*x\s*250/i.test(value || '')
+      },
+      {
+        value: "Facia Opalina (216 x 279 mm  160g)",
+        short: "OPALINA",
+        tooltip: "Facia Opalina\n216 × 279 mm · 160 g",
+        width: 28,
+        height: 36,
+        matches: value => /Opalina|216\s*x\s*279/i.test(value || '')
+      }
     ];
 
     const statesList = [
@@ -166,7 +312,7 @@ function editor(orig) {
       type: 'text', 
       value: m.title || '', 
       placeholder: 'Nombre / Título de la obra',
-      oninput: e => { m.title = e.target.value; } 
+      oninput: e => { m.title = e.target.value; syncBackPreview(); }
     });
 
     const urlInp = h('input', { 
@@ -181,17 +327,24 @@ function editor(orig) {
     const thumbCard = T.cardEl({ ...m, fit: 'contain' }, true);
     const thumbWrapper = h('div', { class: 'mini-thumb-wrapper' }, thumbCard.persp);
 
-    // Miniatura simulada del reverso (Ficha técnica)
-    const backCardMock = h('div', { class: 'card prem bback', style: 'width: 130px; height: 180px; position: relative; border-radius: 10px; overflow: hidden; background: #1a1a1e; border: 1px solid rgba(255,255,255,0.2); display: flex; flex-direction: column; justify-content: space-between; padding: 12px; box-sizing: border-box;' },
-      h('div', { style: 'font-size: 8px; color: #d97706; font-family: var(--disp); letter-spacing: 0.1em;' }, '✦ FICHA ✦'),
-      h('div', { style: 'font-size: 11px; font-weight: bold; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' }, m.title || 'Sin título'),
-      h('div', { style: 'font-size: 8px; color: #94a3b8;' }, m.year || '2026'),
-      h('div', { style: 'font-size: 8px; color: #0284c7; text-align: center; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px;' }, m.gallery || 'GALERÍA I')
+    const backPreviewTitle = h('strong', { class: 'back-preview-title' });
+    const backPreviewState = h('span', { class: 'back-preview-state' });
+    const backPreviewCardRows = h('div', { class: 'back-preview-card-rows' });
+    const backPreviewPalette = h('div', { class: 'back-preview-palette' });
+    const backCardMock = h('div', { class: 'back-preview-card' },
+      h('span', { class: 'back-preview-label' }, 'VISTA TRASERA'),
+      backPreviewTitle,
+      backPreviewState,
+      backPreviewCardRows,
+      backPreviewPalette
     );
-    const backThumbWrapper = h('div', { class: 'mini-thumb-wrapper', style: 'margin-top: 10px;' }, backCardMock);
+    const backPerspective = h('div', { class: 'persp back-preview-persp' }, backCardMock);
+    const backThumbWrapper = h('div', { class: 'mini-thumb-wrapper', style: 'margin-top: 10px;' }, backPerspective);
+    bindPreviewTilt(backPerspective, backCardMock);
+    const backPreviewDetails = h('div', { class: 'imginfo-details back-preview-details' });
 
     // Detailed image info fields as requested
-    const imgInfoBox = h('div', { class: 'imginfo-box-pro', style: 'flex-direction: column; align-items: stretch;' },
+    const imgInfoBox = h('div', { class: 'imginfo-box-pro' },
       h('div', { style: 'display: flex; gap: 12px; align-items: center;' },
         thumbWrapper,
         h('div', { class: 'imginfo-details' },
@@ -207,22 +360,16 @@ function editor(orig) {
       ),
       h('div', { style: 'display: flex; gap: 12px; align-items: center; margin-top: 10px; border-top: 1px solid rgba(0,0,0,0.06); padding-top: 10px;' },
         backThumbWrapper,
-        h('div', { class: 'imginfo-details' },
-          h('div', { class: 'tag-row-pro' },
-            h('span', { class: 'tag-blue-pro' }, 'FICHA'),
-            h('span', { class: 'tag-blue-pro' }, 'REVERSO'),
-            h('span', { class: 'status-green-pro' }, '• Vista previa reverso')
-          ),
-          h('p', { class: 'info-txt-pro' }, h('b', null, 'Título: '), m.title || 'Sin título'),
-          h('p', { class: 'info-txt-pro' }, h('b', null, 'Galería: '), m.gallery || 'GALERÍA I'),
-          h('p', { class: 'info-txt-pro' }, h('b', null, 'Estado: '), m.state || 'Disponible')
-        )
+        backPreviewDetails
       )
     );
 
-    const colLeft = h('div', { class: 'col-left' },
+    const colLeftFields = h('div', { class: 'editor-left-fields' },
       h('div', { class: 'fld' }, h('label', null, 'TÍTULO'), titleInp),
-      h('div', { class: 'fld' }, h('label', null, 'IMAGEN DE LA OBRA (URL)'), urlInp),
+      h('div', { class: 'fld' }, h('label', null, 'IMAGEN DE LA OBRA (URL)'), urlInp)
+    );
+    const colLeft = h('div', { class: 'col-left' },
+      colLeftFields,
       imgInfoBox
     );
 
@@ -237,7 +384,10 @@ function editor(orig) {
         const isSel = m.cats.includes(c);
         return h('button', {
           type: 'button',
-          class: 'sub-option-pill' + (isSel ? ' active' : ''),
+          class: 'sub-option-pill category-icon-button' + (isSel ? ' active' : ''),
+          'aria-label': c,
+          'aria-pressed': isSel ? 'true' : 'false',
+          'data-tooltip': c,
           onclick: (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -249,27 +399,127 @@ function editor(orig) {
             m.category = m.cats[0] || '';
             refresh();
           }
-        }, (isSel ? '✓ ' : '+ ') + c);
+        }, categoryIcons[c]);
       })
     );
 
-    const paperOptions = [
-      h('option', { value: '', disabled: true, selected: !m.paper }, 'Seleccionar tipo de papel...'),
-      ...paperTypesList.map(p => h('option', { value: p, selected: m.paper === p }, p))
-    ];
-    const paperSelect = h('select', { onchange: e => m.paper = e.target.value }, ...paperOptions);
+    const paperButtons = [];
+    const updatePaperSelection = () => paperButtons.forEach(({ button, paper }) => {
+      const selected = paper.matches(m.paper);
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    const paperSelect = h('div', {
+      class: 'paper-size-options',
+      role: 'group',
+      'aria-label': 'Tamaño de papel'
+    }, ...paperSizes.map(paper => {
+      const button = h('button', {
+        type: 'button',
+        class: 'paper-size-option',
+        'aria-label': paper.tooltip.replace('\n', ', '),
+        'aria-pressed': 'false',
+        'data-tooltip': paper.tooltip,
+        onclick: () => {
+          m.paper = paper.value;
+          updatePaperSelection();
+          syncBackPreview();
+        }
+      },
+        h('span', {
+          class: 'paper-sheet-icon',
+          style: `--sheet-width:${paper.width}px; --sheet-height:${paper.height}px;`
+        }),
+        h('span', { class: 'paper-size-caption' }, paper.short)
+      );
+      paperButtons.push({ button, paper });
+      return button;
+    }));
+    updatePaperSelection();
 
-    const stateOptions = [
-      h('option', { value: '', disabled: true, selected: !m.state }, 'Seleccionar estado...'),
-      ...statesList.map(s => h('option', { value: s, selected: m.state === s }, s))
-    ];
-    const stateSelect = h('select', { onchange: e => m.state = e.target.value }, ...stateOptions);
+    const createIconChoiceGroup = (values, label, iconFor, getSelected, onSelect, buttonClass) => {
+      const choices = [];
+      const updateSelection = () => choices.forEach(({ button, value }) => {
+        const selected = getSelected() === value;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      });
+      const group = h('div', {
+        class: 'icon-choice-row',
+        role: 'group',
+        'aria-label': label
+      }, ...values.map((value, index) => {
+        const selected = getSelected() === value;
+        const button = h('button', {
+          type: 'button',
+          class: `sub-option-pill category-icon-button ${buttonClass}` + (selected ? ' active' : ''),
+          'aria-label': value,
+          'aria-pressed': String(selected),
+          'data-tooltip': value,
+          onclick: e => {
+            e.preventDefault();
+            e.stopPropagation();
+            onSelect(value);
+            updateSelection();
+          }
+        }, iconFor(value, index));
+        choices.push({ button, value });
+        return button;
+      }));
+      updateSelection();
+      return group;
+    };
 
-    const galOptions = [
-      h('option', { value: '', disabled: true, selected: !m.gallery }, 'Seleccionar galería...'),
-      ...galleriesList.map(g => h('option', { value: g, selected: m.gallery === g }, g))
-    ];
-    const galSelect = h('select', { onchange: e => m.gallery = e.target.value }, ...galOptions);
+    const stateIcons = ['🟢', '🔒', '🏛️', '🗄️'];
+    const stateSelect = createIconChoiceGroup(
+      statesList,
+      'Estado',
+      (value, index) => stateIcons[index],
+      () => m.state,
+      value => { m.state = value; syncBackPreview(); },
+      'state-icon-button'
+    );
+    stateSelect.classList.add('state-icon-choice-row');
+
+    const gallerySpineColors = ['#985e59', '#7790a3', '#758b76', '#a88a5b', '#8476a1', '#588b8c', '#9a6f80'];
+    const galleryIcons = galleriesList.map((_, index) => {
+      const icon = svgNode('svg', {
+        viewBox: '0 0 48 112',
+        class: 'gallery-spine-svg',
+        'aria-hidden': 'true',
+        focusable: 'false'
+      });
+      icon.append(
+        svgNode('rect', { x: 6, y: 3, width: 36, height: 106, rx: 2, fill: '#151719', stroke: '#050607', 'stroke-width': 1.5 }),
+        svgNode('path', { d: 'M8 5h3v102H8z', fill: gallerySpineColors[index], opacity: 0.72 }),
+        svgNode('path', { d: 'M13 5v102M16 5v102', stroke: '#52575a', 'stroke-width': 0.7, opacity: 0.42 }),
+        svgNode('path', { d: 'M6 19h36v4H6zM6 89h36v4H6z', fill: '#3b4043', stroke: '#08090a', 'stroke-width': 0.8 }),
+        svgNode('path', { d: 'M18 7v100', stroke: '#ffffff', 'stroke-width': 0.5, opacity: 0.06 })
+      );
+      const volumeTitle = svgNode('text', {
+        x: 24,
+        y: 58,
+        fill: '#e8e0d6',
+        'font-family': 'Georgia, serif',
+        'font-size': 11,
+        'font-weight': 700,
+        'letter-spacing': 0.8,
+        'text-anchor': 'middle'
+      });
+      const romanNumeral = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][index];
+      volumeTitle.textContent = romanNumeral;
+      icon.append(volumeTitle);
+      return icon;
+    });
+    const galSelect = createIconChoiceGroup(
+      galleriesList,
+      'Galería',
+      (value, index) => galleryIcons[index],
+      () => m.gallery,
+      value => { m.gallery = value; syncBackPreview(); },
+      'gallery-icon-button'
+    );
+    galSelect.classList.add('gallery-icon-choice-row');
 
     const holoOptions = T.HOLO_EFFECTS.map(effect =>
       h('option', { value: effect.value, selected: m.holoEffect === effect.value }, effect.label)
@@ -309,21 +559,29 @@ function editor(orig) {
         refresh();
     });
 
-    const colRight = h('div', { class: 'col-right' },
-      h('div', { class: 'fld' }, h('label', null, 'CATEGORÍAS (SELECCIÓN MÚLTIPLE)'), catPillsRow),
-      h('div', { class: 'fld' }, h('label', null, 'TIPO DE PAPEL'), paperSelect),
+    const statusGalleryFields = h('div', { class: 'editor-status-gallery-grid' },
       h('div', { class: 'fld' }, h('label', null, 'ESTADO'), stateSelect),
-      h('div', { class: 'fld' }, h('label', null, 'GALERÍA'), galSelect),
+      h('div', { class: 'fld' }, h('label', null, 'GALERÍA'), galSelect)
+    );
+    const effectPatternFields = h('div', { class: 'editor-lower-options-grid' },
       h('div', { class: 'fld' },
         h('label', null, 'EFECTOS HOLOGRÁFICOS'),
-        holoSelect,
-        h('small', { class: 'sub-info-text' }, 'Selecciona un efecto holográfico para la obra')
+        holoSelect
       ),
       h('div', { class: 'fld' },
         h('label', null, 'DISEÑO DE PATRÓN'),
-        framePatternSelect,
-        h('small', { class: 'sub-info-text' }, 'El patrón se limita al marco de la carta')
+        framePatternSelect
       )
+    );
+    const optionFields = h('div', { class: 'editor-right-option-groups' },
+      statusGalleryFields,
+      effectPatternFields
+    );
+
+    const colRight = h('div', { class: 'col-right' },
+      h('div', { class: 'fld' }, h('label', null, 'CATEGORÍAS (SELECCIÓN MÚLTIPLE)'), catPillsRow),
+      h('div', { class: 'fld' }, h('label', null, 'TAMAÑO DE PAPEL'), paperSelect),
+      optionFields
     );
 
     // -------------------------------------------------------------
@@ -680,6 +938,7 @@ function editor(orig) {
               const val = e.target.value;
               if (typeof m.palette[i] === 'string') m.palette[i] = val; 
               else m.palette[i].c = val;
+              syncBackPreview();
             } 
           }),
           h('b', { onclick: () => { m.palette.splice(i, 1); refresh(); } }, '×')
@@ -753,6 +1012,65 @@ function editor(orig) {
 
       return h('div', { class: 'collapsible-section' }, header, contentHost);
     };
+
+    syncBackPreview = () => {
+      const categories = m.cats && m.cats.length ? m.cats : (m.category ? [m.category] : []);
+      const techniques = Array.isArray(m.techs) ? m.techs : [];
+      const materials = Array.isArray(m.materials) ? m.materials : [];
+      const palette = Array.isArray(m.palette) ? m.palette : [];
+      const paletteColors = palette.map(color => {
+        const value = typeof color === 'string' ? color : (color && color.c) || '';
+        return /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value) ? value : '#ffffff';
+      });
+      const concise = values => values.length > 2
+        ? values.slice(0, 2).join(', ') + ' +' + (values.length - 2)
+        : values.join(', ') || 'Sin seleccionar';
+      const cardRows = [
+        ['CATEGORÍA', categories],
+        ['TÉCNICAS', techniques],
+        ['MATERIALES', materials],
+        ['PAPEL', m.paper ? [m.paper] : []]
+      ];
+      const detailRows = [
+        ['Título', m.title || 'Sin título'],
+        ['Estado', m.state || 'Sin definir'],
+        ['Categorías', categories.join(' · ') || 'Sin seleccionar'],
+        ['Técnicas', techniques.join(' · ') || 'Sin seleccionar'],
+        ['Materiales', materials.join(' · ') || 'Sin seleccionar'],
+        ['Tipo de papel', m.paper || 'Sin seleccionar'],
+        ['Galería', m.gallery || 'Sin seleccionar'],
+        ['Paleta', paletteColors.join(' · ') || 'Sin colores']
+      ];
+
+      backPreviewTitle.textContent = m.title || 'Sin título';
+      backPreviewState.textContent = m.state || 'Estado sin definir';
+      backPreviewCardRows.replaceChildren(...cardRows.map(([label, values]) =>
+        h('div', { class: 'back-preview-card-row' },
+          h('b', null, label),
+          h('span', null, concise(values))
+        )
+      ));
+      backPreviewPalette.replaceChildren(
+        h('b', null, 'PALETA'),
+        ...paletteColors.slice(0, 8).map(color =>
+          h('i', { class: 'back-preview-swatch', style: 'background-color:' + color })
+        ),
+        ...(paletteColors.length > 8
+          ? [h('span', { class: 'back-preview-more' }, '+' + (paletteColors.length - 8))]
+          : [])
+      );
+      backPreviewDetails.replaceChildren(
+        h('div', { class: 'tag-row-pro' },
+          h('span', { class: 'tag-blue-pro' }, 'CONTENIDO'),
+          h('span', { class: 'status-green-pro' }, '• Vista previa dinámica')
+        ),
+        ...detailRows.map(([label, value]) =>
+          h('p', { class: 'back-info-item' }, h('b', null, label), h('span', null, value))
+        )
+      );
+    };
+    syncBackPreview();
+
     return h('div', { class: 'modal-body-content' },
       h('div', { class: 'editor-grid-top' }, colLeft, colRight),
       techSection,
