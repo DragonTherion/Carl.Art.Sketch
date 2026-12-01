@@ -182,10 +182,10 @@ function editor(orig) {
     const thumbWrapper = h('div', { class: 'mini-thumb-wrapper' }, thumbCard.persp);
 
     // Miniatura simulada del reverso (Ficha técnica)
-    const backCardMock = h('div', { class: 'card prem bback back-card-mock', style: 'width: 130px; height: 180px; position: relative; border-radius: 10px; overflow: hidden; background: #1a1a1e; border: 1px solid rgba(255,255,255,0.2); display: flex; flex-direction: column; justify-content: space-between; padding: 12px; box-sizing: border-box;' },
+    const backCardMock = h('div', { class: 'card prem bback', style: 'width: 130px; height: 180px; position: relative; border-radius: 10px; overflow: hidden; background: #1a1a1e; border: 1px solid rgba(255,255,255,0.2); display: flex; flex-direction: column; justify-content: space-between; padding: 12px; box-sizing: border-box;' },
       h('div', { style: 'font-size: 8px; color: #d97706; font-family: var(--disp); letter-spacing: 0.1em;' }, '✦ FICHA ✦'),
-      h('div', { class: 'ficha-tech-list', style: 'font-size: 8px; color: #fff;' }),
-      h('ul', { class: 'ficha-mat-list', style: 'font-size: 8px; color: #fff; padding-left: 15px;' }),
+      h('div', { style: 'font-size: 11px; font-weight: bold; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' }, m.title || 'Sin título'),
+      h('div', { style: 'font-size: 8px; color: #94a3b8;' }, m.year || '2026'),
       h('div', { style: 'font-size: 8px; color: #0284c7; text-align: center; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px;' }, m.gallery || 'GALERÍA I')
     );
     const backThumbWrapper = h('div', { class: 'mini-thumb-wrapper', style: 'margin-top: 10px;' }, backCardMock);
@@ -322,10 +322,6 @@ function editor(orig) {
       h('div', { class: 'fld' },
         h('label', null, 'DISEÑO DE PATRÓN'),
         framePatternSelect,
-        h('div', { style: 'display:flex; justify-content:space-between; margin-top:8px;' }, 
-            h('div', { style: 'width:48%' }, delanteSwitch),
-            h('div', { style: 'width:48%' }, detrasSwitch)
-        ),
         h('small', { class: 'sub-info-text' }, 'El patrón se limita al marco de la carta')
       )
     );
@@ -666,17 +662,7 @@ function editor(orig) {
     // -------------------------------------------------------------
     // 5. SECCIÓN HISTORIA
     // -------------------------------------------------------------
-    const historySection = h('div', { class: 'col-full' },
-      h('div', { class: 'fld' },
-        h('label', null, 'HISTORIA'),
-        h('textarea', { 
-          class: 'hist-input-pro', 
-          rows: '3',
-          placeholder: 'Escribe la historia o contexto de la obra...',
-          oninput: e => m.history = e.target.value 
-        }, m.history || '')
-      )
-    );
+    const historySection = null;
 
     // -------------------------------------------------------------
     // 6. SECCIÓN PALETA DE COLORES
@@ -750,42 +736,27 @@ function editor(orig) {
       )
     );
 
-    // ... (dentro de editor)
-    const refreshPreview = () => {
-      const backCard = md.el.querySelector('.back-card-mock');
-      if (backCard) {
-        // Actualizamos dinámicamente la ficha técnica en la vista previa trasera
-        backCard.querySelector('.ficha-tech-list').innerHTML = (m.techs || []).map(t => `<span class="tag">${t}</span>`).join(' ');
-        backCard.querySelector('.ficha-mat-list').innerHTML = (m.materials || []).map(mat => `<li>${mat}</li>`).join('');
-      }
-    };
-
-    // Al refrescar el layout, redibujamos el componente de vista previa
-    const refresh = () => {
-       // ... lógica existente ...
-       refreshPreview();
-    };
-
-    // Función auxiliar para secciones colapsables (corregida)
+    // Helper para secciones colapsables
     const createCollapsibleSection = (title, content, defaultOpen = true) => {
-      const contentHost = h('div', { class: 'collapsible-content', style: defaultOpen ? '' : 'display: none;' }, content);
+      let isOpen = defaultOpen;
+      const contentHost = h('div', { class: 'collapsible-content', style: isOpen ? '' : 'display: none;' }, content);
+      const icon = h('span', { style: 'font-size: 10px; transition: transform 0.2s;' }, isOpen ? '▼' : '►');
       const header = h('div', { 
-        class: 'collapsible-header',
-        style: 'cursor: pointer; padding: 10px 0; border-bottom: 1px solid #ddd;',
-        onclick: (e) => {
-            const isHidden = contentHost.style.display === 'none';
-            contentHost.style.display = isHidden ? 'block' : 'none';
-            e.currentTarget.querySelector('.icon').textContent = isHidden ? '▼' : '▶';
+        class: 'collapsible-header', 
+        style: 'display: flex; justify-content: space-between; align-items: center; cursor: pointer; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; user-select: none;',
+        onclick: () => {
+          isOpen = !isOpen;
+          contentHost.style.display = isOpen ? 'block' : 'none';
+          icon.textContent = isOpen ? '▼' : '►';
         }
-      }, h('label', { style: 'font-weight:bold' }, title), h('span', { class: 'icon' }, defaultOpen ? '▼' : '▶'));
-      return h('div', null, header, contentHost);
-    };
+      }, h('label', { class: 'sec-title-pro', style: 'margin:0; cursor:pointer;' }, title), icon);
 
+      return h('div', { class: 'collapsible-section' }, header, contentHost);
+    };
     return h('div', { class: 'modal-body-content' },
       h('div', { class: 'editor-grid-top' }, colLeft, colRight),
       techSection,
       matSection,
-      historySection,
       paletteSection
     );
   };
