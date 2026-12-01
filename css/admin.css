@@ -35,7 +35,7 @@
 .pop small{display:block;margin-top:3px;font-size:12px;color:var(--dim)}
 
 .modalbg{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:var(--veil);backdrop-filter:blur(6px);animation:fade .25s both;overflow:auto}
-.modal { width: min(100%, var(--mw, 440px)); background: linear-gradient(180deg, var(--panel1), var(--panel2)); border: 1px solid var(--line); border-radius: 14px; padding: 26px 26px 22px; box-shadow: 0 30px 90px var(--sh2); margin: auto; }
+.modal { width: min(90vw, var(--mw, 380px)); background: linear-gradient(180deg, var(--panel1), var(--panel2)); border: 1px solid var(--line); border-radius: 14px; padding: 22px 20px; box-shadow: 0 30px 90px var(--sh2); margin: auto; }
 .modal h2 { font-family: var(--disp); font-size: 13px; letter-spacing: .2em; color: var(--acc2); text-transform: uppercase; margin-bottom: 18px; font-weight: 700; width: 100%; text-align: center; }
 .modal .row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
 .modal .row .sp{margin-right:auto}
