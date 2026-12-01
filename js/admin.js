@@ -267,6 +267,26 @@ function editor(orig) {
       onchange: e => { m.framePattern = e.target.value; refresh(); }
     }, ...framePatternOptions);
 
+    // Switch style helper for patterns
+    const createSwitch = (label, id, checked, onToggle) => {
+      const sw = h('label', { class: 'sw' },
+        h('input', { type: 'checkbox', checked: checked, onchange: e => onToggle(e.target.checked) }),
+        h('div', { class: 'tr' }),
+        h('span', { class: 't' }, label)
+      );
+      return sw;
+    };
+
+    const delanteSwitch = createSwitch('DELANTE', 'delante', m.framePatternPos === 'front', val => {
+        m.framePatternPos = val ? 'front' : (m.framePatternPos === 'front' ? 'none' : m.framePatternPos);
+        refresh();
+    });
+
+    const detrasSwitch = createSwitch('DETRÁS', 'detras', m.framePatternPos === 'back', val => {
+        m.framePatternPos = val ? 'back' : (m.framePatternPos === 'back' ? 'none' : m.framePatternPos);
+        refresh();
+    });
+
     const colRight = h('div', { class: 'col-right' },
       h('div', { class: 'fld' }, h('label', null, 'CATEGORÍAS (SELECCIÓN MÚLTIPLE)'), catPillsRow),
       h('div', { class: 'fld' }, h('label', null, 'TIPO DE PAPEL'), paperSelect),
@@ -279,11 +299,11 @@ function editor(orig) {
       ),
       h('div', { class: 'fld' },
         h('label', null, 'DISEÑO DE PATRÓN'),
-        h('input', { type: 'checkbox', id: 'delante' }),
-        h('label', { htmlFor: 'delante' }, 'DELANTE'),
-        h('input', { type: 'checkbox', id: 'detras' }),
-        h('label', { htmlFor: 'detras' }, 'DETRÁS'),
         framePatternSelect,
+        h('div', { style: 'display:flex; justify-content:space-between; margin-top:8px;' }, 
+            h('div', { style: 'width:48%' }, delanteSwitch),
+            h('div', { style: 'width:48%' }, detrasSwitch)
+        ),
         h('small', { class: 'sub-info-text' }, 'El patrón se limita al marco de la carta')
       )
     );
