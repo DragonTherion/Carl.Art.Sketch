@@ -21,6 +21,14 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
 const PI = Math.PI, DPR = Math.min(window.devicePixelRatio || 1, 1.5);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const modalStack = [];
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !modalStack.length) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  modalStack[modalStack.length - 1].close();
+});
 
 /* Sólo http(s), rutas relativas e imágenes raster incrustadas. */
 function safeUrl(u) {
@@ -70,11 +78,17 @@ function modal({ title, body, actions, wide }) {
   bg.addEventListener('wheel', stopScrollPropagation, { passive: false });
   bg.addEventListener('touchmove', stopScrollPropagation, { passive: false });
 
-  const box = h('div', { class: 'modal', style: wide ? '--mw:1080px' : '' }, h('h2', null, title), ...[].concat(body || []), h('div', { class: 'row' }, ...[].concat(actions || [])));
+  const box = h('div', {
+    class: 'modal ' + (wide ? 'modal-wide' : 'modal-compact'),
+    style: wide ? '--mw:1080px' : ''
+  }, h('h2', null, title), ...[].concat(body || []), h('div', { class: 'row' }, ...[].concat(actions || [])));
   bg.append(box); document.body.append(bg);
 
-  const close = () => { 
-    bg.remove(); 
+  const entry = { close: null };
+  const close = () => {
+    const index = modalStack.indexOf(entry);
+    if (index >= 0) modalStack.splice(index, 1);
+    bg.remove();
     if (!document.querySelector('.modalbg')) {
       document.body.classList.remove('modal-open');
       document.documentElement.classList.remove('modal-open');
@@ -82,9 +96,20 @@ function modal({ title, body, actions, wide }) {
       document.documentElement.style.overflow = '';
     }
   };
+  entry.close = close;
+  modalStack.push(entry);
   return { close, el: box, bg };
 }
-function closeModals() { document.querySelectorAll('.modalbg').forEach(m => m.remove()); }
+function closeModals() {
+  while (modalStack.length) modalStack[modalStack.length - 1].close();
+  document.querySelectorAll('.modalbg').forEach(m => m.remove());
+  if (!document.querySelector('.modalbg')) {
+    document.body.classList.remove('modal-open');
+    document.documentElement.classList.remove('modal-open');
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
+  }
+}
 function download(name, text, type) {
   const blob = new Blob([text], { type: type || 'application/json;charset=utf-8' });
   const a = h('a', { href: URL.createObjectURL(blob), download: name });

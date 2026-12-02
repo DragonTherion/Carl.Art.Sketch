@@ -3,6 +3,18 @@
 'use strict';
 const { $, h, clamp, toast, modal, closeModals, safeUrl, nextTick, hex, unhex, hashPw } = T;
 let bar = null;
+const retiredTechniques = new Set(['GARABATEO', 'ESCALONADO']);
+const techniqueKey = name => String(name || '').trim().toUpperCase();
+const isRetiredTechnique = name => retiredTechniques.has(techniqueKey(name));
+const uniqueTechniques = techniques => {
+  const seen = new Set();
+  return techniques.filter(name => {
+    const key = techniqueKey(name);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
 
 function enterAdmin() { T.admin = true; try { localStorage.setItem(T.SS, '1'); } catch(e){} buildBar(); T.render(); }
 function exitAdmin() { T.admin = false; try { localStorage.removeItem(T.SS); } catch(e){} if(bar) bar.remove(); bar = null; document.body.classList.remove('is-admin'); closeModals(); T.render(); }
@@ -115,10 +127,60 @@ function buildBar() {
 
 async function promptLogin() {
   closeModals();
-  const pw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Contraseña', style: 'width: 100%; box-sizing: border-box;' });
+  const pw = h('input', {
+    type: 'password',
+    autocomplete: 'current-password',
+    placeholder: 'Contraseña de 6 caracteres',
+    minlength: 6,
+    maxlength: 6,
+    required: true,
+    style: 'width: 100%; box-sizing: border-box;'
+  });
+  const currentPw = h('input', {
+    type: 'password',
+    autocomplete: 'current-password',
+    placeholder: 'Contraseña actual',
+    style: 'width: 100%; box-sizing: border-box;'
+  });
+  const newPw = h('input', {
+    type: 'password',
+    autocomplete: 'new-password',
+    placeholder: 'Nueva contraseña de 6 caracteres',
+    minlength: 6,
+    maxlength: 6,
+    required: true,
+    style: 'width: 100%; box-sizing: border-box;'
+  });
+  const confirmPw = h('input', {
+    type: 'password',
+    autocomplete: 'new-password',
+    placeholder: 'Confirma la nueva contraseña',
+    minlength: 6,
+    maxlength: 6,
+    required: true,
+    style: 'width: 100%; box-sizing: border-box;'
+  });
   const msg = h('p', { class: 'msg' });
   const go = h('button', { class: 'btn main' }, 'ENTRAR');
+  const changePanel = h('div', { class: 'password-change-panel', hidden: true },
+    h('div', { class: 'fld' }, h('label', null, 'CONTRASEÑA ACTUAL'), currentPw),
+    h('div', { class: 'fld' }, h('label', null, 'NUEVA CONTRASEÑA'), newPw),
+    h('div', { class: 'fld' }, h('label', null, 'CONFIRMAR CONTRASEÑA'), confirmPw)
+  );
+  const changeToggle = h('button', {
+    type: 'button',
+    class: 'btn mini',
+    onclick: () => {
+      changePanel.hidden = !changePanel.hidden;
+      msg.textContent = '';
+      if (!changePanel.hidden) currentPw.focus();
+    }
+  }, 'CAMBIAR CONTRASEÑA');
   const run = async () => {
+    if (pw.value.length !== 6) {
+      msg.textContent = 'La contraseña debe tener exactamente 6 caracteres.';
+      return;
+    }
     msg.className = 'msg'; msg.textContent = 'Verificando…';
     try {
       const apiRes = await fetch(window.location.origin + '/api/auth/verify', {
@@ -130,8 +192,56 @@ async function promptLogin() {
     } catch (e) { msg.textContent = 'Error de conexión.'; }
     go.disabled = false;
   };
+  const updatePassword = async () => {
+    if (newPw.value.length !== 6) {
+      msg.textContent = 'La nueva contraseña debe tener exactamente 6 caracteres.';
+      return;
+    }
+    if (newPw.value !== confirmPw.value) {
+      msg.textContent = 'Las contraseñas nuevas no coinciden.';
+      return;
+    }
+    msg.className = 'msg'; msg.textContent = 'Actualizando contraseña…';
+    try {
+      const apiRes = await fetch(window.location.origin + '/api/auth/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: currentPw.value,
+          password: newPw.value,
+          confirmPassword: confirmPw.value
+        })
+      });
+      const res = await apiRes.json();
+      if (!apiRes.ok || !res.ok) {
+        msg.textContent = res.error || 'No se pudo actualizar la contraseña.';
+        return;
+      }
+      pw.value = newPw.value;
+      currentPw.value = '';
+      newPw.value = '';
+      confirmPw.value = '';
+      changePanel.hidden = true;
+      msg.textContent = 'Contraseña actualizada. Ya puedes entrar con la nueva contraseña.';
+    } catch (e) {
+      msg.textContent = 'Error de conexión.';
+    }
+  };
+  const updateBtn = h('button', { type: 'button', class: 'btn', onclick: updatePassword }, 'ACTUALIZAR');
+  changePanel.append(updateBtn);
+  newPw.addEventListener('keydown', e => { if (e.key === 'Enter') updatePassword(); });
+  confirmPw.addEventListener('keydown', e => { if (e.key === 'Enter') updatePassword(); });
   go.onclick = run; pw.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
-  const m = modal({ title: 'Acceso Administrador', body: [h('div', { class: 'fld' }, pw), msg], actions: [go] });
+  const m = modal({
+    title: 'Acceso Administrador',
+    body: [
+      h('div', { class: 'fld' }, pw),
+      msg,
+      changeToggle,
+      changePanel
+    ],
+    actions: [go]
+  });
   setTimeout(() => pw.focus(), 50);
 }
 
@@ -140,7 +250,7 @@ function editor(orig) {
   const isNew = !orig;
 
   let m = orig ? JSON.parse(JSON.stringify(orig)) : {
-    title: '', desc: '', img: '', gallery: '', category: '',
+    title: '', desc: '', img: '', year: '', gallery: '', category: '',
     paper: '', state: '', premium: false, holoEffect: 'none', framePattern: 'none', techs: [],
     cats: [],
     materials: [], history: '', palette: []
@@ -152,6 +262,7 @@ function editor(orig) {
   if (!Array.isArray(m.cats)) {
     m.cats = m.category ? [m.category] : [];
   }
+  if (!Array.isArray(m.techs)) m.techs = [];
 
   let selectedColorSub = {};
   let md = null;
@@ -196,50 +307,57 @@ function editor(orig) {
       'aria-hidden': 'true',
       focusable: 'false'
       });
-      const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+      const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.55, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
       icon.append(...shapes.map(([tag, attrs]) => svgNode(tag, { ...stroke, ...attrs })));
       return icon;
     };
+    const createEditorSection = (title, content, className = '') => {
+      return h('section', { class: `editor-section ${className}`.trim() },
+        h('div', { class: 'editor-section-heading' },
+          h('span', { class: 'editor-section-title' }, title)
+        ),
+        h('div', { class: 'editor-section-content' }, content)
+      );
+    };
     const categoryIcons = {
       "Grafito y Lápices": makeIconSvg(
-        ['path', { d: 'm5 19 1.2-4.2L17.4 3.6a2.1 2.1 0 0 1 3 3L9.2 17.8 5 19Z' }],
-        ['path', { d: 'm15.8 5.2 3 3' }],
-        ['path', { d: 'M6.2 14.8 9.2 17.8' }]
+        ['path', { d: 'm5 19 2-5L17 4a2.1 2.1 0 0 1 3 3L10 17l-5 2Z' }],
+        ['path', { d: 'm14.5 6.5 3 3M7 14l3 3' }],
+        ['path', { d: 'm5 19 4-1' }]
       ),
       "Lápices de Colores": makeIconSvg(
-        ['path', { d: 'm8 5 3 3-1 12H6L5 8l3-3Z' }],
-        ['path', { d: 'M5.2 8h5.6M6.3 17h3.4' }],
-        ['path', { d: 'm17 4 3 3-1 13h-4L14 7l3-3Z' }],
-        ['path', { d: 'M14.2 7h5.6M15.3 17h3.4' }]
+        ['path', { d: 'm5 8 3-4 3 4-1 12H6L5 8Z' }],
+        ['path', { d: 'm11 7 3-4 3 4-1 13h-4l-1-13Z' }],
+        ['path', { d: 'm17 8 2-3 2 3-1 12h-2l-1-12Z' }],
+        ['path', { d: 'M5 8h6m0-1h6m0 1h5' }]
       ),
       "Carboncillos": makeIconSvg(
-        ['path', { d: 'M8 4h5v12l-2.5 5L8 16V4Z' }],
-        ['path', { d: 'M8 7h5M8 10h5' }],
-        ['path', { d: 'M17 5h3v11l-1.5 4L17 16V5Z' }],
-        ['path', { d: 'M17 8h3' }]
+        ['path', { d: 'm6 5 4-2 7 14-4 2L6 5Z' }],
+        ['path', { d: 'm6 5 4-2m3 14 4-2' }],
+        ['path', { d: 'm15 4 3-1 3 14-3 1-3-14Z' }],
+        ['path', { d: 'm15 4 3-1m0 15 3-1' }]
       ),
       "Bolígrafos": makeIconSvg(
-        ['path', { d: 'm8 4 9 9-8.5 8.5L4 22l.5-4.5L13 9' }],
-        ['path', { d: 'm11 7 6-6 6 6-6 6' }],
-        ['path', { d: 'm4.5 17.5 4 4' }]
+        ['path', { d: 'm7 17 9-12 3 2-9 12-4 2 1-4Z' }],
+        ['path', { d: 'm15 7 3 2M8 16l3 2' }],
+        ['path', { d: 'm16 5 2-2 3 2-2 2M6 21l4-2' }]
       ),
       "Estilógrafos": makeIconSvg(
         ['path', { d: 'M12 3 20 11 12 21 4 11l8-8Z' }],
         ['path', { d: 'M4 11h16M9 11l3 10 3-10' }],
-        ['path', { d: 'M10 5 7 8M14 5l3 3' }]
+        ['circle', { cx: 12, cy: 12, r: 1 }]
       ),
       "Marcadores": makeIconSvg(
-        ['path', { d: 'm8 4 4 4-7 11-2 1 1-3L8 4Z' }],
-        ['path', { d: 'm8 4 3-3 4 4-3 3' }],
-        ['path', { d: 'm17 7 4 4-7 9-3-3 6-10Z' }],
-        ['path', { d: 'm17 7 2-3 4 4-2 3' }]
+        ['path', { d: 'm5 6 3-3 8 8-3 3-8-8Z' }],
+        ['path', { d: 'm13 11 3-3 3 3-3 3m-6 0-3 3' }],
+        ['path', { d: 'm16 15 3-3 3 3-7 7-3-3 4-4Z' }]
       ),
       "Técnica mixta": makeIconSvg(
         ['path', { d: 'M20.5 13.5A8.5 8.5 0 1 1 12 3.5c4.7 0 8.5 3.8 8.5 8.5 0 1.1-.9 2-2 2H17a2 2 0 0 0-2 2c0 1.1.9 2 2 2' }],
         ['circle', { cx: 8, cy: 10, r: 1 }],
         ['circle', { cx: 12, cy: 7, r: 1 }],
         ['circle', { cx: 16, cy: 10, r: 1 }],
-        ['path', { d: 'm17 19 3-3 3 3-3 3-3-3Z' }]
+        ['path', { d: 'm16 20 5-5 2 2-5 5h-2v-2Z' }]
       )
     };
 
@@ -315,6 +433,15 @@ function editor(orig) {
       oninput: e => { m.title = e.target.value; syncBackPreview(); }
     });
 
+    const yearInp = h('input', {
+      type: 'text',
+      inputmode: 'numeric',
+      maxlength: '12',
+      value: m.year || '',
+      placeholder: 'Año',
+      oninput: e => { m.year = e.target.value.trim(); syncBackPreview(); }
+    });
+
     const urlInp = h('input', { 
       type: 'text', 
       value: m.img || '', 
@@ -327,21 +454,95 @@ function editor(orig) {
     const thumbCard = T.cardEl({ ...m, fit: 'contain' }, true);
     const thumbWrapper = h('div', { class: 'mini-thumb-wrapper' }, thumbCard.persp);
 
-    const backPreviewTitle = h('strong', { class: 'back-preview-title' });
-    const backPreviewState = h('span', { class: 'back-preview-state' });
-    const backPreviewCardRows = h('div', { class: 'back-preview-card-rows' });
-    const backPreviewPalette = h('div', { class: 'back-preview-palette' });
-    const backCardMock = h('div', { class: 'back-preview-card' },
-      h('span', { class: 'back-preview-label' }, 'VISTA TRASERA'),
-      backPreviewTitle,
-      backPreviewState,
-      backPreviewCardRows,
-      backPreviewPalette
-    );
+    const backPreviewParts = [];
+    const updateBackPreviewPart = part => {
+      const categories = m.cats && m.cats.length ? m.cats : (m.category ? [m.category] : []);
+      const fields = [
+        ['CATEGORÍA', categories],
+        ['TÉCNICAS', Array.isArray(m.techs) ? m.techs : []],
+        ['MATERIALES', Array.isArray(m.materials) ? m.materials : []],
+        ['PAPEL', m.paper ? [m.paper] : []],
+        ['ESTADO', m.state ? [m.state] : []],
+        ['GALERÍA', m.gallery ? [m.gallery] : []]
+      ].filter(([, values]) => values.length);
+      part.title.textContent = m.title || 'Sin título';
+      part.rows.replaceChildren(...fields.map(([label, values]) => {
+        return h('div', { class: 'frow pattern-back-row' },
+          h('b', null, label),
+          h('div', { class: 'fchips' }, ...values.map(value => T.tag(value, { cls: 'fchip fplate', deco: 'plate' })))
+        );
+      }));
+    };
+    const makeBackPreview = pattern => {
+      const preview = h('div', { class: 'pattern-back-preview back-preview-card' });
+      const back = h('div', { class: 'layer bback' });
+      const insignia = T.insignia(m.insignia);
+      insignia.classList.add('reverse-logo');
+      const title = h('h4');
+      const rows = h('div', { class: 'ficha pattern-back-rows' });
+      const content = h('div', { class: 'layer bwin pattern-back-content' },
+        h('small', null, '✦ FICHA TÉCNICA ✦'),
+        title,
+        rows
+      );
+      const part = { root: preview, title, rows };
+      backPreviewParts.push(part);
+      updateBackPreviewPart(part);
+      back.append(insignia, content);
+      preview.append(back);
+      if (pattern !== 'none') preview.append(T.marco(pattern));
+      preview.append(h('i', { class: 'vedge' }));
+      return part;
+    };
+    const backCardMock = makeBackPreview(m.framePattern).root;
     const backPerspective = h('div', { class: 'persp back-preview-persp' }, backCardMock);
-    const backThumbWrapper = h('div', { class: 'mini-thumb-wrapper', style: 'margin-top: 10px;' }, backPerspective);
+    const backThumbWrapper = h('div', { class: 'mini-thumb-wrapper back-mini-thumb-wrapper' },
+      h('span', { class: 'back-preview-caption' }, 'REVERSO'),
+      backPerspective
+    );
     bindPreviewTilt(backPerspective, backCardMock);
     const backPreviewDetails = h('div', { class: 'imginfo-details back-preview-details' });
+    const holoEffectClasses = [...new Set(T.HOLO_EFFECTS.flatMap(effect => T.holoCardClasses(effect.value)))];
+    const clearHoloPreview = card => {
+      card.classList.remove('prem', 'holo-effect-active', ...holoEffectClasses);
+      ['data-rarity', 'data-subtypes', 'data-artist-gallery'].forEach(name => card.removeAttribute(name));
+      Array.from(card.children).forEach(child => {
+        if (['card__glitter', 'card__shine', 'card__glare', 'card__glare2', 'shine', 'rim', 'gloss']
+          .some(className => child.classList.contains(className))) child.remove();
+      });
+      card.style.removeProperty('--dl');
+    };
+    const applyHoloPreview = (card, effectValue, isBack = false) => {
+      clearHoloPreview(card);
+      const premium = effectValue !== 'none';
+      const cssHolo = premium && effectValue !== 'classic';
+      if (isBack) card.classList.toggle('card', premium);
+      if (!premium) {
+        card.append(h('i', { class: 'gloss', 'aria-hidden': 'true' }));
+        return;
+      }
+
+      card.classList.add('prem');
+      if (cssHolo) {
+        const classes = T.holoCardClasses(effectValue);
+        const attrs = T.holoCardAttrs(effectValue);
+        card.classList.add('holo-effect-active', ...classes);
+        Object.entries(attrs).forEach(([name, value]) => card.setAttribute(name, value));
+        card.append(
+          h('div', { class: 'card__glitter' }),
+          h('div', { class: 'card__shine' }),
+          h('div', { class: 'card__glare' }),
+          h('div', { class: 'card__glare2' }),
+          h('i', { class: 'rim' })
+        );
+        T.setHoloVars(card, 0, 0, 0.32);
+      } else {
+        card.append(h('div', { class: 'shine' }, ...T.shineKids()), h('i', { class: 'rim' }));
+        card.style.setProperty('--dl', (-Math.random() * 10).toFixed(2) + 's');
+      }
+    };
+    applyHoloPreview(thumbCard.card, m.holoEffect);
+    applyHoloPreview(backCardMock, m.holoEffect, true);
 
     // Detailed image info fields as requested
     const imgInfoBox = h('div', { class: 'imginfo-box-pro' },
@@ -364,13 +565,15 @@ function editor(orig) {
       )
     );
 
+    const imgInfoSection = createEditorSection('VISTA PREVIA', imgInfoBox, 'preview-card-section');
     const colLeftFields = h('div', { class: 'editor-left-fields' },
-      h('div', { class: 'fld' }, h('label', null, 'TÍTULO'), titleInp),
-      h('div', { class: 'fld' }, h('label', null, 'IMAGEN DE LA OBRA (URL)'), urlInp)
+      h('div', { class: 'fld editor-field-card title-field-section' }, h('label', null, 'TÍTULO'), titleInp),
+      h('div', { class: 'fld editor-field-card year-field-section' }, h('label', null, 'AÑO'), yearInp),
+      h('div', { class: 'fld editor-field-card image-field-section' }, h('label', null, 'IMAGEN (URL)'), urlInp)
     );
     const colLeft = h('div', { class: 'col-left' },
       colLeftFields,
-      imgInfoBox
+      imgInfoSection
     );
 
     // -------------------------------------------------------------
@@ -379,7 +582,7 @@ function editor(orig) {
     if (!Array.isArray(m.cats)) {
       m.cats = m.category ? [m.category] : [];
     }
-    const catPillsRow = h('div', { class: 'mat-sub-pills-row', style: 'display:flex; flex-wrap:wrap; gap:6px;' },
+    const catPillsRow = h('div', { class: 'category-pills-row' },
       ...categoriesList.map(c => {
         const isSel = m.cats.includes(c);
         return h('button', {
@@ -470,7 +673,25 @@ function editor(orig) {
       return group;
     };
 
-    const stateIcons = ['🟢', '🔒', '🏛️', '🗄️'];
+    const stateIcons = [
+      makeIconSvg(
+        ['circle', { cx: 12, cy: 12, r: 8.5 }],
+        ['path', { d: 'm8.5 12.2 2.3 2.3 4.8-5' }]
+      ),
+      makeIconSvg(
+        ['rect', { x: 5, y: 10, width: 14, height: 11, rx: 2 }],
+        ['path', { d: 'M8 10V7.5a4 4 0 0 1 8 0V10' }],
+        ['path', { d: 'M12 14v3' }]
+      ),
+      makeIconSvg(
+        ['path', { d: 'M3 9h18L12 4 3 9Z' }],
+        ['path', { d: 'M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18' }]
+      ),
+      makeIconSvg(
+        ['path', { d: 'M4 8.5h6l1.5 2H20v8.5H4z' }],
+        ['path', { d: 'M12 12v4m-2-2 2 2 2-2' }]
+      )
+    ];
     const stateSelect = createIconChoiceGroup(
       statesList,
       'Estado',
@@ -480,7 +701,6 @@ function editor(orig) {
       'state-icon-button'
     );
     stateSelect.classList.add('state-icon-choice-row');
-
     const gallerySpineColors = ['#985e59', '#7790a3', '#758b76', '#a88a5b', '#8476a1', '#588b8c', '#9a6f80'];
     const galleryIcons = galleriesList.map((_, index) => {
       const icon = svgNode('svg', {
@@ -521,23 +741,127 @@ function editor(orig) {
     );
     galSelect.classList.add('gallery-icon-choice-row');
 
-    const holoOptions = T.HOLO_EFFECTS.map(effect =>
-      h('option', { value: effect.value, selected: m.holoEffect === effect.value }, effect.label)
-    );
-    const holoSelect = h('select', {
-      onchange: e => {
-        m.holoEffect = e.target.value;
-        m.premium = m.holoEffect !== 'none';
+    const holoEffectIcon = effect => {
+      if (effect.value === 'none') {
+        return makeIconSvg(
+          ['circle', { cx: 12, cy: 12, r: 8 }],
+          ['path', { d: 'm6 18 12-12' }]
+        );
+      }
+      if (effect.value.includes('electric')) {
+        return makeIconSvg(['path', { d: 'M13 2 5 13h6l-1 9 9-12h-6l1-8Z' }]);
+      }
+      if (effect.value.includes('cosmos') || effect.value.includes('rainbow') || effect.value.includes('holo')) {
+        return makeIconSvg(
+          ['circle', { cx: 12, cy: 12, r: 7 }],
+          ['path', { d: 'M12 2v3m0 14v3M2 12h3m14 0h3' }],
+          ['path', { d: 'm9 12 2 2 4-5' }]
+        );
+      }
+      if (effect.value.includes('rare') || effect.value.includes('max')) {
+        return makeIconSvg(
+          ['path', { d: 'm4 8 4-4h8l4 4-8 12L4 8Z' }],
+          ['path', { d: 'M4 8h16M8 4l4 16 4-16' }]
+        );
+      }
+      if (effect.value.includes('full-art') || effect.value.includes('gallery')) {
+        return makeIconSvg(
+          ['rect', { x: 5, y: 3, width: 14, height: 18, rx: 2 }],
+          ['path', { d: 'm8 16 3-4 2 2 3-5 2 7' }],
+          ['path', { d: 'm9 7 1 1 2-2' }]
+        );
+      }
+      return makeIconSvg(
+        ['path', { d: 'm12 2 2.4 6.2L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.8L12 2Z' }],
+        ['circle', { cx: 12, cy: 11, r: 2 }]
+      );
+    };
+    const holoSelect = h('div', {
+      class: 'holo-icon-choice-row',
+      role: 'group',
+      'aria-label': 'Holográfico'
+    }, ...T.HOLO_EFFECTS.map(effect => h('button', {
+      type: 'button',
+      class: 'editor-icon-choice-button holo-effect-button' + (m.holoEffect === effect.value ? ' active' : ''),
+      'aria-label': effect.label,
+      'aria-pressed': String(m.holoEffect === effect.value),
+      'data-tooltip': effect.label,
+      onpointerenter: () => {
+        applyHoloPreview(thumbCard.card, effect.value);
+        applyHoloPreview(backCardMock, effect.value, true);
+      },
+      onpointerleave: event => {
+        if (!event.currentTarget.matches(':focus')) {
+          applyHoloPreview(thumbCard.card, m.holoEffect);
+          applyHoloPreview(backCardMock, m.holoEffect, true);
+        }
+      },
+      onfocus: () => {
+        applyHoloPreview(thumbCard.card, effect.value);
+        applyHoloPreview(backCardMock, effect.value, true);
+      },
+      onblur: event => {
+        if (!event.currentTarget.matches(':hover')) {
+          applyHoloPreview(thumbCard.card, m.holoEffect);
+          applyHoloPreview(backCardMock, m.holoEffect, true);
+        }
+      },
+      onclick: () => {
+        m.holoEffect = effect.value;
+        m.premium = effect.value !== 'none';
         refresh();
       }
-    }, ...holoOptions);
+    }, holoEffectIcon(effect))));
 
-    const framePatternOptions = T.FRAME_PATTERNS.map(pattern =>
-      h('option', { value: pattern.value, selected: m.framePattern === pattern.value }, pattern.label)
-    );
-    const framePatternSelect = h('select', {
-      onchange: e => { m.framePattern = e.target.value; refresh(); }
-    }, ...framePatternOptions);
+    const selectedFramePattern = () => T.FRAME_PATTERNS.find(pattern => pattern.value === m.framePattern) || T.FRAME_PATTERNS[0];
+    const showPatternPreview = pattern => {
+      const replaceFrame = (card, includeBaseFrame) => {
+        const currentFrame = Array.from(card.children).find(child => child.classList.contains('marco'));
+        if (pattern.value === 'none' && !includeBaseFrame) {
+          if (currentFrame) currentFrame.remove();
+          return;
+        }
+        const frame = T.marco(pattern.value);
+        if (currentFrame) currentFrame.replaceWith(frame);
+        else {
+          const overlay = Array.from(card.children).find(child => child.classList.contains('vedge'));
+          if (overlay) card.insertBefore(frame, overlay);
+          else card.append(frame);
+        }
+      };
+      replaceFrame(thumbCard.card, true);
+      replaceFrame(backCardMock, false);
+    };
+    const patternIconOptions = h('div', {
+      class: 'pattern-icon-choice-row',
+      role: 'group',
+      'aria-label': 'Diseño'
+    }, ...T.FRAME_PATTERNS.map(pattern => {
+      const icon = pattern.src
+        ? h('img', { src: pattern.src, alt: '', 'aria-hidden': 'true' })
+        : makeIconSvg(
+          ['rect', { x: 5, y: 3, width: 14, height: 18, rx: 2 }],
+          ['path', { d: 'm7 17 10-10' }]
+        );
+      return h('button', {
+        type: 'button',
+        class: 'editor-icon-choice-button pattern-icon-button' + (m.framePattern === pattern.value ? ' active' : ''),
+        'aria-label': pattern.label,
+        'aria-pressed': String(m.framePattern === pattern.value),
+        'data-tooltip': pattern.label,
+        onpointerenter: () => showPatternPreview(pattern),
+        onpointerleave: event => {
+          if (!event.currentTarget.matches(':focus')) showPatternPreview(selectedFramePattern());
+        },
+        onfocus: () => showPatternPreview(pattern),
+        onblur: event => {
+          if (!event.currentTarget.matches(':hover')) showPatternPreview(selectedFramePattern());
+        },
+        onclick: () => { m.framePattern = pattern.value; refresh(); }
+      }, h('span', { class: 'pattern-icon-thumbnail' }, icon));
+    }));
+    const framePatternSelect = h('div', { class: 'pattern-icon-picker' }, patternIconOptions);
+    showPatternPreview(selectedFramePattern());
 
     // Switch style helper for patterns
     const createSwitch = (label, id, checked, onToggle) => {
@@ -560,18 +884,12 @@ function editor(orig) {
     });
 
     const statusGalleryFields = h('div', { class: 'editor-status-gallery-grid' },
-      h('div', { class: 'fld' }, h('label', null, 'ESTADO'), stateSelect),
-      h('div', { class: 'fld' }, h('label', null, 'GALERÍA'), galSelect)
+      h('div', { class: 'fld editor-option-card state-section' }, h('label', null, 'ESTADO'), stateSelect),
+      h('div', { class: 'fld editor-option-card gallery-section' }, h('label', null, 'GALERÍA'), galSelect)
     );
     const effectPatternFields = h('div', { class: 'editor-lower-options-grid' },
-      h('div', { class: 'fld' },
-        h('label', null, 'EFECTOS HOLOGRÁFICOS'),
-        holoSelect
-      ),
-      h('div', { class: 'fld' },
-        h('label', null, 'DISEÑO DE PATRÓN'),
-        framePatternSelect
-      )
+      h('div', { class: 'fld editor-option-card holo-section' }, h('label', null, 'HOLOGRÁFICO'), holoSelect),
+      h('div', { class: 'fld editor-option-card design-section' }, h('label', null, 'DISEÑO'), framePatternSelect)
     );
     const optionFields = h('div', { class: 'editor-right-option-groups' },
       statusGalleryFields,
@@ -579,23 +897,48 @@ function editor(orig) {
     );
 
     const colRight = h('div', { class: 'col-right' },
-      h('div', { class: 'fld' }, h('label', null, 'CATEGORÍAS (SELECCIÓN MÚLTIPLE)'), catPillsRow),
-      h('div', { class: 'fld' }, h('label', null, 'TAMAÑO DE PAPEL'), paperSelect),
+      h('div', { class: 'fld' }, createEditorSection('CATEGORÍAS (SELECCIÓN MÚLTIPLE)', catPillsRow, 'category-card-section')),
+      h('div', { class: 'fld' }, createEditorSection('TAMAÑO DE PAPEL', paperSelect, 'paper-card-section')),
       optionFields
     );
 
     // -------------------------------------------------------------
     // 3. SECCIÓN TÉCNICAS (CON PERSPECTIVA Y NODOS)
     // -------------------------------------------------------------
-    const defaultTechs = ['Circulismo', 'Puntillismo', 'Rayado', 'Superposición', 'Achurado', 'Esfumado', 'Trama', 'Garabateo', 'Difumado', 'Escalonado', 'Esgrafiado', 'PERSPECTIVA'];
-    const allTechList = [...new Set([...defaultTechs, ...(m.techs || [])])];
+    const defaultTechs = ['Circulismo', 'Puntillismo', 'Rayado', 'Superposición', 'Achurado', 'Esfumado', 'Trama', 'Difumado', 'PERSPECTIVA', 'ESGRAFIADO'];
+    const currentTechs = Array.isArray(m.techs) ? m.techs : [];
+    const selectableTechs = uniqueTechniques(currentTechs.filter(tech => !isRetiredTechnique(tech)));
+    const allTechList = uniqueTechniques([...defaultTechs, ...selectableTechs]);
     const totalNodes = allTechList.length;
 
     const ns = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
     const svgLines = ns('svg');
     svgLines.setAttribute('class', 'tech-lines-svg');
+    svgLines.setAttribute('viewBox', '0 0 100 100');
+    svgLines.setAttribute('preserveAspectRatio', 'none');
 
     const nodesWrap = h('div', { class: 'tech-nodes-wrap' });
+    const techniqueIconShapes = [
+      [/circul/i, [['circle', { cx: 12, cy: 12, r: 7.5 }], ['circle', { cx: 12, cy: 12, r: 3.2 }]]],
+      [/puntill/i, [['circle', { cx: 6, cy: 7, r: 1 }], ['circle', { cx: 12, cy: 6, r: 1 }], ['circle', { cx: 18, cy: 8, r: 1 }], ['circle', { cx: 8, cy: 13, r: 1 }], ['circle', { cx: 15, cy: 13, r: 1 }], ['circle', { cx: 6, cy: 19, r: 1 }], ['circle', { cx: 12, cy: 18, r: 1 }], ['circle', { cx: 18, cy: 19, r: 1 }]]],
+      [/rayad/i, [['path', { d: 'M5 5h14M5 9h14M5 13h14M5 17h14M5 21h14' }]]],
+      [/superpos/i, [['path', { d: 'M5 7h10v12H5z' }], ['path', { d: 'M9 4h10v12' }]]],
+      [/achur/i, [['path', { d: 'm4 18 12-12M8 20 20 8M3 13 13 3M12 21l9-9' }]]],
+      [/esfum|difum/i, [['circle', { cx: 12, cy: 12, r: 8 }], ['path', { d: 'M7 14c2-5 8-5 10 0M9 17c2-2 4-2 6 0' }]]],
+      [/trama/i, [['path', { d: 'M5 5h14v14H5zM10 5v14M15 5v14M5 10h14M5 15h14' }]]],
+      [/garab/i, [['path', { d: 'M4 7c4-5 4 9 8 4s4-7 8-4M4 17c3 5 5-7 9-3s4 6 7 2' }]]],
+      [/esgraf/i, [['path', { d: 'M5 5h14v14H5zM8 8l8 8M8 12l4 4M12 8l4 4' }]]],
+      [/escalon/i, [['path', { d: 'M4 19h4v-4h4v-4h4V7h4' }]]],
+      [/perspect/i, [['path', { d: 'M4 5h16v14H4zM4 5l8 7 8-7M12 12v7' }]]]
+    ];
+    const techniqueIcon = name => {
+      const match = techniqueIconShapes.find(([pattern]) => pattern.test(name));
+      const shapes = match ? match[1] : [['path', { d: 'M5 12h14M12 5v14M7 7l10 10M17 7 7 17' }]];
+      const icon = makeIconSvg(...shapes);
+      icon.classList.remove('category-icon-svg');
+      icon.classList.add('tech-node-icon');
+      return icon;
+    };
 
     const centerNode = h('div', { class: 'tech-center-node' },
       h('span', { class: 'tech-center-star' }, '✦'),
@@ -604,20 +947,20 @@ function editor(orig) {
 
     allTechList.forEach((techName, idx) => {
       const angle = (-90 + (idx * 360 / totalNodes)) * (Math.PI / 180);
-      const xPct = 50 + 38 * Math.cos(angle);
-      const yPct = 50 + 35 * Math.sin(angle);
+      const xPct = 50 + 30 * Math.cos(angle);
+      const yPct = 50 + 33 * Math.sin(angle);
 
-      const isActive = (m.techs || []).includes(techName);
+      const key = techniqueKey(techName);
+      const isActive = selectableTechs.some(tech => techniqueKey(tech) === key);
 
       if (isActive) {
-        const line = ns('line');
-        line.setAttribute('x1', '50%');
-        line.setAttribute('y1', '50%');
-        line.setAttribute('x2', xPct + '%');
-        line.setAttribute('y2', yPct + '%');
-        line.setAttribute('stroke', '#0284c7');
-        line.setAttribute('stroke-width', '2.5');
-        line.setAttribute('stroke-dasharray', '4 4');
+        const dx = xPct - 50, dy = yPct - 50;
+        const controlX = (50 + xPct) / 2 - dy * 0.12;
+        const controlY = (50 + yPct) / 2 + dx * 0.12;
+        const line = ns('path');
+        line.setAttribute('d', `M50 50 Q${controlX.toFixed(2)} ${controlY.toFixed(2)} ${xPct.toFixed(2)} ${yPct.toFixed(2)}`);
+        line.setAttribute('class', 'tech-link-line active');
+        line.setAttribute('vector-effect', 'non-scaling-stroke');
         svgLines.append(line);
       }
 
@@ -625,11 +968,19 @@ function editor(orig) {
         type: 'button',
         class: 'radial-node-btn' + (isActive ? ' active' : ''),
         style: `left:${xPct.toFixed(1)}%; top:${yPct.toFixed(1)}%;`,
+        'aria-label': techName,
+        'aria-pressed': String(isActive),
         onclick: () => {
-          m.techs = isActive ? m.techs.filter(x => x !== techName) : [...(m.techs || []), techName];
+          const techs = Array.isArray(m.techs) ? m.techs : [];
+          m.techs = isActive
+            ? techs.filter(tech => techniqueKey(tech) !== key)
+            : [...techs, techName];
           refresh();
         }
-      }, h('span', { class: 'port-dot' }), techName);
+      },
+        h('span', { class: 'radial-node-icon' }, techniqueIcon(techName)),
+        h('span', { class: 'radial-node-label' }, techName)
+      );
 
       nodesWrap.append(nodeBtn);
     });
@@ -648,7 +999,11 @@ function editor(orig) {
 
     const addCustomTech = () => {
       const val = customTechInp.value.trim();
-      if (val && !m.techs.includes(val)) {
+      if (isRetiredTechnique(val)) {
+        toast('Esa técnica se conserva en obras existentes, pero ya no puede añadirse.');
+        return;
+      }
+      if (val && !m.techs.some(tech => techniqueKey(tech) === techniqueKey(val))) {
         m.techs.push(val);
         customTechInp.value = '';
         refresh();
@@ -671,27 +1026,31 @@ function editor(orig) {
       addTechBtn
     );
 
-    const techSection = h('div', { class: 'col-full' },
-      h('div', { class: 'tech-box-pro' },
-        h('div', { class: 'tech-header-pro' },
-          h('label', { class: 'sec-title-pro' }, 'TÉCNICAS'),
-          h('div', { style: 'display:flex; gap:12px; align-items:center;' },
-            h('span', { class: 'badge-cyan-pro' }, (m.techs || []).length + ' nodos conectados'),
-            h('button', { 
-              type: 'button', 
-              class: 'btn-link-pro', 
-              onclick: () => { m.techs = []; refresh(); } 
-            }, 'Desconectar todos')
-          )
+    const techSection = h('div', { class: 'tech-section-half' },
+      createEditorSection('TÉCNICAS',
+        h('div', { class: 'tech-box-pro' },
+          h('div', { class: 'tech-header-pro' },
+            h('div', { style: 'display:flex; gap:12px; align-items:center;' },
+              h('span', { class: 'badge-cyan-pro' }, selectableTechs.length + ' nodos conectados'),
+              h('button', {
+                type: 'button',
+                class: 'btn-link-pro',
+                onclick: () => {
+                  m.techs = (Array.isArray(m.techs) ? m.techs : []).filter(isRetiredTechnique);
+                  refresh();
+                }
+              }, 'Desconectar todos')
+            )
+          ),
+          radialCanvas,
+          customTechRow
         ),
-        radialCanvas,
-        h('p', { class: 'graph-sub-pro' }, 'Arrastra el conector de la orilla para unir con línea imantada · Arrastra la etiqueta para mover'),
-        customTechRow
+        'tech-card-section'
       )
     );
 
     // -------------------------------------------------------------
-    // 4. SECCIÓN TONALIDADES | FAMILIAS DE COLOR | CÓDIGOS DE COLOR | VALORES HEX
+    // 4. SECCIÓN TONOS | FAMILIAS | CÓDIGOS
     // -------------------------------------------------------------
     const materialData = {
       "Grafito y Lápices": {
@@ -908,12 +1267,14 @@ function editor(orig) {
       }
     }, '+ Agregar');
 
-    const matSection = h('div', { class: 'col-full' },
-      h('div', { class: 'mat-box-pro' },
-        h('label', { class: 'sec-title-pro' }, 'TONALIDADES | FAMILIAS DE COLOR | CÓDIGOS DE COLOR | VALORES HEX'),
-        (subOptionsSections && subOptionsSections.length) ? h('div', null, ...subOptionsSections) : h('div', { style: 'font-size:12px; color:#64748b; font-style:italic; padding:6px 0;' }, 'Selecciona una o más CATEGORÍAS arriba para desplegar sus tonalidades u opciones correspondientes.'),
-        activeTagsBox,
-        h('div', { class: 'add-mat-row-pro' }, matInput, addMatBtn)
+    const matSection = h('div', { class: 'tone-section-half' },
+      createEditorSection('TONOS | FAMILIAS | CÓDIGOS',
+        h('div', { class: 'mat-box-pro' },
+          (subOptionsSections && subOptionsSections.length) ? h('div', null, ...subOptionsSections) : h('div', { style: 'font-size:12px; color:#64748b; font-style:italic; padding:6px 0;' }, 'Selecciona una o más CATEGORÍAS arriba para desplegar sus tonalidades u opciones correspondientes.'),
+          activeTagsBox,
+          h('div', { class: 'add-mat-row-pro' }, matInput, addMatBtn)
+        ),
+        'tone-card-section'
       )
     );
 
@@ -926,6 +1287,32 @@ function editor(orig) {
     // 6. SECCIÓN PALETA DE COLORES
     // -------------------------------------------------------------
     const palContainer = h('div', { class: 'pal-swatches-grid' });
+    const paletteExtractButton = h('button', {
+      type: 'button',
+      class: 'btn-extract-pro',
+      'aria-label': 'Extraer paleta de imagen',
+      'data-tooltip': 'Extraer de imagen',
+      title: 'Extraer de imagen',
+      onclick: async e => {
+        if (!m.img) { toast('Introduce primero la URL de la imagen.'); return; }
+        const button = e.currentTarget;
+        button.disabled = true;
+        try {
+          const extracted = await T.extraerPaleta(m.img);
+          if (extracted && extracted.length) {
+            m.palette = extracted.map(x => typeof x === 'string' ? x : x.c);
+            refresh();
+          } else {
+            toast('No se pudo extraer paleta de esta URL.');
+          }
+        } finally {
+          button.disabled = false;
+        }
+      }
+    }, makeIconSvg(
+      ['path', { d: 'M12 3v11m-4-4 4 4 4-4' }],
+      ['path', { d: 'M5 17v4h14v-4' }]
+    ));
     const renderPal = () => {
       const swatches = (m.palette || []).map((c, i) => {
         const hexVal = typeof c === 'string' ? c : (c.c || '#ffffff');
@@ -945,13 +1332,16 @@ function editor(orig) {
         );
       });
 
-      swatches.push(h('button', { 
+      const addColorButton = h('button', {
         type: 'button', 
         class: 'btn-add-color-pro', 
         onclick: () => { m.palette.push('#ffffff'); refresh(); } 
-      }, '+ Color'));
+      }, '+ COLOR');
 
-      palContainer.replaceChildren(...swatches);
+      palContainer.replaceChildren(
+        ...swatches,
+        h('div', { class: 'palette-add-actions' }, paletteExtractButton, addColorButton)
+      );
     };
     renderPal();
 
@@ -967,51 +1357,17 @@ function editor(orig) {
         type: 'button',
         class: 'btn-preset-pro',
         onclick: () => { m.palette = [...p.palette]; refresh(); }
-      }, p.name)),
-      h('button', {
-        type: 'button',
-        class: 'btn-extract-pro',
-        onclick: async (e) => {
-          if (!m.img) { toast('Introduce primero la URL de la imagen.'); return; }
-          e.target.textContent = 'Extrayendo...';
-          const extracted = await T.extraerPaleta(m.img);
-          if (extracted && extracted.length) {
-            m.palette = extracted.map(x => typeof x === 'string' ? x : x.c);
-            refresh();
-          } else {
-            toast('No se pudo extraer paleta de esta URL.');
-          }
-          e.target.textContent = '⚡ Extraer de imagen';
-        }
-      }, '⚡ Extraer de imagen')
+      }, p.name))
     );
 
-    const paletteSection = h('div', { class: 'col-full' },
+    const paletteSection = createEditorSection('PALETA DE COLORES',
       h('div', { class: 'fld' },
-        h('label', null, 'PALETA DE COLORES'),
         palContainer,
         presetsRowCol,
         h('small', { class: 'sub-info-text' }, 'Haz clic en los colores para editar o añade nuevos tonos.')
-      )
+      ),
+      'palette-section-half palette-card-section'
     );
-
-    // Helper para secciones colapsables
-    const createCollapsibleSection = (title, content, defaultOpen = true) => {
-      let isOpen = defaultOpen;
-      const contentHost = h('div', { class: 'collapsible-content', style: isOpen ? '' : 'display: none;' }, content);
-      const icon = h('span', { style: 'font-size: 10px; transition: transform 0.2s;' }, isOpen ? '▼' : '►');
-      const header = h('div', { 
-        class: 'collapsible-header', 
-        style: 'display: flex; justify-content: space-between; align-items: center; cursor: pointer; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; user-select: none;',
-        onclick: () => {
-          isOpen = !isOpen;
-          contentHost.style.display = isOpen ? 'block' : 'none';
-          icon.textContent = isOpen ? '▼' : '►';
-        }
-      }, h('label', { class: 'sec-title-pro', style: 'margin:0; cursor:pointer;' }, title), icon);
-
-      return h('div', { class: 'collapsible-section' }, header, contentHost);
-    };
 
     syncBackPreview = () => {
       const categories = m.cats && m.cats.length ? m.cats : (m.category ? [m.category] : []);
@@ -1022,17 +1378,10 @@ function editor(orig) {
         const value = typeof color === 'string' ? color : (color && color.c) || '';
         return /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value) ? value : '#ffffff';
       });
-      const concise = values => values.length > 2
-        ? values.slice(0, 2).join(', ') + ' +' + (values.length - 2)
-        : values.join(', ') || 'Sin seleccionar';
-      const cardRows = [
-        ['CATEGORÍA', categories],
-        ['TÉCNICAS', techniques],
-        ['MATERIALES', materials],
-        ['PAPEL', m.paper ? [m.paper] : []]
-      ];
+      backPreviewParts.forEach(updateBackPreviewPart);
       const detailRows = [
         ['Título', m.title || 'Sin título'],
+        ['Año', m.year || 'Sin definir'],
         ['Estado', m.state || 'Sin definir'],
         ['Categorías', categories.join(' · ') || 'Sin seleccionar'],
         ['Técnicas', techniques.join(' · ') || 'Sin seleccionar'],
@@ -1042,23 +1391,6 @@ function editor(orig) {
         ['Paleta', paletteColors.join(' · ') || 'Sin colores']
       ];
 
-      backPreviewTitle.textContent = m.title || 'Sin título';
-      backPreviewState.textContent = m.state || 'Estado sin definir';
-      backPreviewCardRows.replaceChildren(...cardRows.map(([label, values]) =>
-        h('div', { class: 'back-preview-card-row' },
-          h('b', null, label),
-          h('span', null, concise(values))
-        )
-      ));
-      backPreviewPalette.replaceChildren(
-        h('b', null, 'PALETA'),
-        ...paletteColors.slice(0, 8).map(color =>
-          h('i', { class: 'back-preview-swatch', style: 'background-color:' + color })
-        ),
-        ...(paletteColors.length > 8
-          ? [h('span', { class: 'back-preview-more' }, '+' + (paletteColors.length - 8))]
-          : [])
-      );
       backPreviewDetails.replaceChildren(
         h('div', { class: 'tag-row-pro' },
           h('span', { class: 'tag-blue-pro' }, 'CONTENIDO'),
@@ -1073,9 +1405,7 @@ function editor(orig) {
 
     return h('div', { class: 'modal-body-content' },
       h('div', { class: 'editor-grid-top' }, colLeft, colRight),
-      techSection,
-      matSection,
-      paletteSection
+      h('div', { class: 'editor-tech-tone-row' }, techSection, matSection, paletteSection)
     );
   };
 
@@ -1086,7 +1416,11 @@ function editor(orig) {
       if (!m.title.trim()) { toast('Por favor introduce el título de la obra.'); return; }
       if (orig) {
         const idx = T.DB.works.findIndex(x => x.id === orig.id);
-        if (idx >= 0) T.DB.works[idx] = m;
+        if (idx < 0) {
+          toast('No se encontró la obra en la galería. Actualiza la página e inténtalo de nuevo.');
+          return;
+        }
+        Object.assign(T.DB.works[idx], m);
       } else {
         m.id = 'work-' + Date.now();
         T.DB.works.unshift(m);
@@ -1135,6 +1469,27 @@ function editor(orig) {
 
 T.editor = editor;
 window.openAdminLogin = promptLogin;
+
+document.addEventListener('click', event => {
+  const trigger = event.target instanceof Element ? event.target.closest('[data-edit-work-id]') : null;
+  if (!trigger) return;
+  event.preventDefault();
+  event.stopPropagation();
+
+  if (!T.admin) {
+    promptLogin();
+    return;
+  }
+
+  const workId = trigger.getAttribute('data-edit-work-id');
+  const work = T.DB.works.find(item => item.id === workId);
+  if (!work) {
+    toast('La obra seleccionada ya no está disponible. Actualiza la galería e inténtalo de nuevo.');
+    T.render();
+    return;
+  }
+  T.editor(work);
+});
 
 document.addEventListener('DOMContentLoaded', () => {
   if (localStorage.getItem(T.SS) === '1') enterAdmin();

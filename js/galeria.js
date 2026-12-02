@@ -144,8 +144,21 @@ function render() {
 
   [...obrasDeGaleria].sort((a, b) => (b.created || 0) - (a.created || 0)).forEach((w, i) => {
     const { persp } = cardEl(w, false);
-    const cap = h('div', { class: 'cap' }, h('h3', null, w.title || 'Sin título'), [w.year, ...(w.cats || [])].filter(Boolean).length ? h('div', { class: 'meta' }, [w.year, ...(w.cats || [])].filter(Boolean).join(' · ')) : null, w.desc ? h('p', null, w.desc) : null, w.premium ? h('span', { class: 'tag' }, '◆ HOLOGRÁFICA') : null);
-    if (T.admin) cap.append(h('button', { class: 'btn mini', onclick: () => T.editor(w) }, 'EDITAR'));
+    const cap = h('div', { class: 'cap' },
+      h('h3', {
+        class: T.admin ? 'work-title-editable' : '',
+        title: T.admin ? 'Editar obra' : null,
+        'data-edit-work-id': T.admin ? w.id : null
+      }, w.title || 'Sin título'),
+      [w.year, ...(w.cats || [])].filter(Boolean).length ? h('div', { class: 'meta' }, [w.year, ...(w.cats || [])].filter(Boolean).join(' · ')) : null,
+      w.desc ? h('p', null, w.desc) : null,
+      w.premium ? h('span', { class: 'tag' }, '◆ HOLOGRÁFICA') : null
+    );
+    if (T.admin) cap.append(h('button', {
+      type: 'button',
+      class: 'btn mini',
+      'data-edit-work-id': w.id
+    }, 'EDITAR'));
     grid.append(h('article', { class: 'work', style: '--i:' + i }, persp, cap));
   });
 }

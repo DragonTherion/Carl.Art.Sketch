@@ -235,43 +235,115 @@ function verifyByToken(token) {
   return token === process.env.ADMIN_TOKEN && (now - tokenTime) < 86400;
 }
 
+const authFailures = new Map();
+const AUTH_FAILURE_LIMIT = 5;
+const AUTH_FAILURE_WINDOW_MS = 15 * 60 * 1000;
+
+function authClientKey(req) {
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+function authIsRateLimited(req, res) {
+  const key = authClientKey(req);
+  const failure = authFailures.get(key);
+  const now = Date.now();
+  if (!failure || failure.until <= now) {
+    if (failure) authFailures.delete(key);
+    return false;
+  }
+  if (failure.count < AUTH_FAILURE_LIMIT) return false;
+  res.setHeader('Retry-After', String(Math.ceil((failure.until - now) / 1000)));
+  res.status(429).json({ ok: false, error: 'Demasiados intentos. Espera 15 minutos antes de volver a intentarlo.' });
+  return true;
+}
+
+function recordAuthFailure(req) {
+  const key = authClientKey(req);
+  const now = Date.now();
+  const failure = authFailures.get(key);
+  if (!failure || failure.until <= now) {
+    authFailures.set(key, { count: 1, until: now + AUTH_FAILURE_WINDOW_MS });
+    return;
+  }
+  failure.count += 1;
+}
+
+function clearAuthFailures(req) {
+  authFailures.delete(authClientKey(req));
+}
+
+async function passwordMatches(auth, password) {
+  if (auth.algorithm === 'bcrypt') return bcrypt.compare(password, auth.password_hash);
+  const crypto = require('crypto');
+  const hash = crypto.pbkdf2Sync(password, auth.salt, auth.it || 310000, 32, 'sha256');
+  const storedHash = Buffer.from(auth.password_hash, 'hex');
+  return storedHash.length === hash.length && crypto.timingSafeEqual(hash, storedHash);
+}
+
 app.post('/api/auth/verify', async (req,res) => {
   try {
+    if (authIsRateLimited(req, res)) return;
     const { password, token } = req.body || {};
     // Primero verificar si es auth por token
     if (token) {
-      return res.json({ ok: verifyByToken(token) });
+      if (verifyByToken(token)) {
+        clearAuthFailures(req);
+        return res.json({ ok: true });
+      }
+      recordAuthFailure(req);
+      return res.json({ ok: false });
     }
 
     // Mécanismo original: bcrypt
-    if (typeof password !== 'string' || !password.length) return res.status(400).json({ ok: false });
+    if (typeof password !== 'string' || password.length !== 6) {
+      return res.status(400).json({ ok: false, error: 'La contraseña debe tener exactamente 6 caracteres.' });
+    }
     const { rows } = await pool.query('SELECT * FROM admin_auth LIMIT 1');
     if (!rows.length) {
       /* primera vez: se crea la cuenta de administrador */
-      if (password.length < 12) return res.status(400).json({ ok: false, create: true, error: 'La contraseña debe tener 12 o más caracteres.' });
       const hash = await bcrypt.hash(password, 10);
       await pool.query('INSERT INTO admin_auth (algorithm, password_hash) VALUES ($1,$2)', ['bcrypt', hash]);
+      clearAuthFailures(req);
       return res.json({ ok: true, created: true });
     }
     const a = rows[0];
-    let good = false;
-    if (a.algorithm === 'bcrypt') good = await bcrypt.compare(password, a.password_hash);
-    else {
-      const crypto = require('crypto');
-      const hash = crypto.pbkdf2Sync(password, a.salt, a.it || 310000, 32, 'sha256').toString('hex');
-      good = hash === a.password_hash;
-    }
+    const good = await passwordMatches(a, password);
+    if (!good) recordAuthFailure(req);
+    else clearAuthFailures(req);
     res.json({ ok: good });
   } catch (err) { console.error(err); res.status(500).json({ ok: false }); }
 });
 
 app.post('/api/auth/password', async (req,res) => {
   try {
-    const { password } = req.body || {};
-    if (typeof password !== 'string' || password.length < 12) return res.status(400).json({ ok: false, error: 'La contraseña debe tener 12 o más caracteres.' });
+    if (authIsRateLimited(req, res)) return;
+    const { currentPassword, password, confirmPassword } = req.body || {};
+    if (typeof currentPassword !== 'string' || !currentPassword.length) {
+      return res.status(400).json({ ok: false, error: 'Introduce la contraseña actual.' });
+    }
+    if (typeof password !== 'string' || password.length !== 6) {
+      return res.status(400).json({ ok: false, error: 'La nueva contraseña debe tener exactamente 6 caracteres.' });
+    }
+    if (password !== confirmPassword) {
+      return res.status(400).json({ ok: false, error: 'Las contraseñas nuevas no coinciden.' });
+    }
+    const { rows } = await pool.query('SELECT * FROM admin_auth LIMIT 1');
+    if (!rows.length) {
+      return res.status(409).json({ ok: false, error: 'No hay una contraseña configurada para cambiar.' });
+    }
+    if (!await passwordMatches(rows[0], currentPassword)) {
+      recordAuthFailure(req);
+      return res.status(401).json({ ok: false, error: 'La contraseña actual es incorrecta.' });
+    }
     const hash = await bcrypt.hash(password, 10);
-    await pool.query('DELETE FROM admin_auth');
-    await pool.query('INSERT INTO admin_auth (algorithm, password_hash) VALUES ($1,$2)', ['bcrypt', hash]);
+    const updated = await pool.query(
+      'UPDATE admin_auth SET algorithm = $1, password_hash = $2, salt = NULL, it = NULL WHERE id = $3',
+      ['bcrypt', hash, rows[0].id]
+    );
+    if (!updated.rowCount) {
+      return res.status(409).json({ ok: false, error: 'La contraseña cambió en otra solicitud. Inténtalo nuevamente.' });
+    }
+    clearAuthFailures(req);
     res.json({ ok: true });
   } catch (err) { console.error(err); res.status(500).json({ ok: false }); }
 });

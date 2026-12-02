@@ -1,6 +1,7 @@
 node_modules/
 .env
 env.txt
+SINCRONIZACION_LOCAL.md
 server.log
 json/
 importar_db.js

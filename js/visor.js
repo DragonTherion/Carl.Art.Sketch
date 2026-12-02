@@ -92,6 +92,7 @@ function openViewer(w, src) {
   const B3 = prem && effect === 'classic' ? h('div', { class: 'layer shine' }, ...T.shineKids(), h('canvas')) : null;
   const G2 = prem ? null : h('i', { class: 'gloss' });
   B1.append(reverseLogo, B2);
+  if (w.framePattern && w.framePattern !== 'none') B1.append(T.marco(w.framePattern));
   if (cssHolo) B1.append(h('div', { class: 'card__shine' }), h('div', { class: 'card__glare' }));
   if (B3) B1.append(B3); if (G2) B1.append(G2); B1.append(h('i', { class: 'vedge' }));
   back.append(B1);
