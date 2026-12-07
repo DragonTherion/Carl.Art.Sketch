@@ -193,8 +193,10 @@ T.persist = function () {
     body: JSON.stringify(T.DB)
   }).then(r => {
     if (r.ok) { T.pubUpdated = T.DB.updated; }
+    else { toast('No se pudieron sincronizar los cambios con el servidor (HTTP ' + r.status + ').'); }
   }).catch(e => {
     console.log('Modo offline / local: cambios guardados en borrador.');
+    toast('Cambios guardados localmente, pero no se sincronizaron con el servidor.');
   });
 
   if (T.onPersist) T.onPersist();

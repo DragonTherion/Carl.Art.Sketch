@@ -35,12 +35,14 @@ function rowToWork(w) {
     holoEffect: w.holo_effect || (w.premium ? 'classic' : 'none'),
     framePattern: w.frame_pattern || 'none',
     premium: !!w.premium, fit: w.fit === 'contain' ? 'contain' : 'cover',
-    created: Number(w.created) || Date.now()
+    created: Number(w.created) || Date.now(),
+    gallery: w.gallery || 'GALERÍA I', category: w.category || '',
+    technique: w.technique || '', materials: w.materials || ''
   };
 }
 
-const WORKS_COLS = 'id, title, "desc", img, year, paper, cats, techs, palette, file, num, copy, dim, kb, insignia, premium, holo_effect, fit, created, frame_pattern';
-const WORKS_PH = '($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)';
+const WORKS_COLS = 'id, title, "desc", img, year, paper, cats, techs, palette, file, num, copy, dim, kb, insignia, premium, holo_effect, fit, created, frame_pattern, gallery, category, technique, materials';
+const WORKS_PH = '($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)';
 function workParams(w) {
   return [
     String(w.id).slice(0, 40), String(w.title || '').slice(0, 200), String(w.desc || '').slice(0, 2000),
@@ -53,7 +55,9 @@ function workParams(w) {
     w.insignia === 'dorada' ? 'dorada' : 'normal', !!w.premium,
     String(w.holoEffect || (w.premium ? 'classic' : 'none')).slice(0, 40),
     w.fit === 'contain' ? 'contain' : 'cover', Number(w.created) || Date.now(),
-    String(w.framePattern || 'none').slice(0, 40)
+    String(w.framePattern || 'none').slice(0, 40),
+    String(w.gallery || 'GALERÍA I'), String(w.category || ''),
+    String(w.technique || ''), String(w.materials || '')
   ];
 }
 
@@ -116,7 +120,11 @@ async function initDB() {
       holo_effect TEXT NOT NULL DEFAULT 'none',
       fit VARCHAR(20) NOT NULL DEFAULT 'cover',
       created BIGINT NOT NULL DEFAULT 0,
-      frame_pattern TEXT NOT NULL DEFAULT 'none'
+      frame_pattern TEXT NOT NULL DEFAULT 'none',
+      gallery TEXT NOT NULL DEFAULT 'GALERÍA I',
+      category TEXT NOT NULL DEFAULT '',
+      technique TEXT NOT NULL DEFAULT '',
+      materials TEXT NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS idx_works_created ON works (created DESC);
   `);
@@ -127,6 +135,10 @@ async function initDB() {
     ALTER TABLE works ALTER COLUMN holo_effect SET DEFAULT 'none';
     ALTER TABLE works ALTER COLUMN holo_effect SET NOT NULL;
     ALTER TABLE works ADD COLUMN IF NOT EXISTS frame_pattern TEXT NOT NULL DEFAULT 'none';
+    ALTER TABLE works ADD COLUMN IF NOT EXISTS gallery TEXT NOT NULL DEFAULT 'GALERÍA I';
+    ALTER TABLE works ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '';
+    ALTER TABLE works ADD COLUMN IF NOT EXISTS technique TEXT NOT NULL DEFAULT '';
+    ALTER TABLE works ADD COLUMN IF NOT EXISTS materials TEXT NOT NULL DEFAULT '';
   `);
 
   const { rows } = await pool.query('SELECT COUNT(*)::int AS n FROM site_settings');
@@ -182,28 +194,24 @@ app.post('/api/gallery', async (req,res) => {
       }
       // UPSERT obras para evitar BORRADO total
       const list = Array.isArray(works) ? works : [];
-      let inserted = 0, updated = 0;
+      let synced = 0;
       for (const w of list) {
-        try {
-          // ON CONFLICT (id) DO UPDATE actualiza campos existentes, no borra
-          await client.query(`INSERT INTO works (${WORKS_COLS}) VALUES ${WORKS_PH}
-            ON CONFLICT (id) DO UPDATE SET
-              title = EXCLUDED.title, desc = EXCLUDED.desc, img = EXCLUDED.img, year = EXCLUDED.year,
-              paper = EXCLUDED.paper, cats = EXCLUDED.cats, techs = EXCLUDED.techs,
-              palette = EXCLUDED.palette, file = EXCLUDED.file, num = EXCLUDED.num,
-              copy = EXCLUDED.copy, dim = EXCLUDED.dim, kb = EXCLUDED.kb,
-              insignia = EXCLUDED.insignia, premium = EXCLUDED.premium,
-              holo_effect = EXCLUDED.holo_effect, fit = EXCLUDED.fit,
-              created = EXCLUDED.created, frame_pattern = EXCLUDED.frame_pattern`,
-            workParams(w));
-          const conflict = await client.query('SELECT count(*)::int FROM works WHERE id = $1', [w.id]);
-          updated += (conflict.rows[0].count > 0) ? 1 : 0;
-        } catch (e) {
-          console.warn('Error upserting work:', w.id, e.message);
-        }
+        await client.query(`INSERT INTO works (${WORKS_COLS}) VALUES ${WORKS_PH}
+          ON CONFLICT (id) DO UPDATE SET
+            title = EXCLUDED.title, "desc" = EXCLUDED."desc", img = EXCLUDED.img, year = EXCLUDED.year,
+            paper = EXCLUDED.paper, cats = EXCLUDED.cats, techs = EXCLUDED.techs,
+            palette = EXCLUDED.palette, file = EXCLUDED.file, num = EXCLUDED.num,
+            copy = EXCLUDED.copy, dim = EXCLUDED.dim, kb = EXCLUDED.kb,
+            insignia = EXCLUDED.insignia, premium = EXCLUDED.premium,
+            holo_effect = EXCLUDED.holo_effect, fit = EXCLUDED.fit,
+            created = EXCLUDED.created, frame_pattern = EXCLUDED.frame_pattern,
+            gallery = EXCLUDED.gallery, category = EXCLUDED.category,
+            technique = EXCLUDED.technique, materials = EXCLUDED.materials`,
+          workParams(w));
+        synced++;
       }
       await client.query('COMMIT');
-      res.json({ ok: true, updated: now, inserted, updated });
+      res.json({ ok: true, updated: now, synced });
     } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
   } catch (err) { console.error(err); res.status(500).json({ error: 'Error al guardar en la base de datos' }); }
 });
