@@ -57,7 +57,8 @@ function workParams(w) {
     w.fit === 'contain' ? 'contain' : 'cover', Number(w.created) || Date.now(),
     String(w.framePattern || 'none').slice(0, 40),
     String(w.gallery || 'GALERÍA I'), String(w.category || ''),
-    String(w.technique || ''), String(w.materials || '')
+    String(w.technique || ''),
+    Array.isArray(w.materials) ? JSON.stringify(w.materials) : String(w.materials || '')
   ];
 }
 

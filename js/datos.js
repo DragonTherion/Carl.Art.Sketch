@@ -89,6 +89,15 @@ const base = () => ({ updated: 0, site: { title: 'CARL ART SKETCHES', sub: '', c
 
 const paletaOk = a => Array.isArray(a) ? a.filter(x => x && /^#[0-9a-f]{6}$/i.test(x.c)).slice(0, 8).map(x => ({ c: x.c.toLowerCase(), p: Math.min(100, Math.max(1, Number(x.p) || 1)) })) : [];
 const lista = a => Array.isArray(a) ? a.map(x => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, 12) : [];
+const listaFlexible = a => {
+  if (Array.isArray(a)) return lista(a);
+  if (typeof a !== 'string' || !a.trim()) return [];
+  try {
+    const parsed = JSON.parse(a);
+    if (Array.isArray(parsed)) return lista(parsed);
+  } catch (e) {}
+  return lista(a.split(','));
+};
 
 /* N.º de dibujo: la posición en el orden de subida, siempre con 3 dígitos (001, 002, … 015) */
 const pad3 = n => String(n).padStart(3, '0');
@@ -119,7 +128,7 @@ function normalizar(o) {
     gallery: String(w.gallery || 'GALERÍA I').trim(),
     category: String(w.category || '').trim(),
     technique: String(w.technique || '').trim(),
-    materials: String(w.materials || '').trim(),
+    materials: listaFlexible(w.materials),
     cats: lista(w.cats), techs: lista(w.techs).map(t => t === 'SCUMBLING' ? 'CIRCULARISMO' : t), palette: paletaOk(w.palette),
     file: String(w.file || '').trim().slice(0, 160), num: String(w.num || '').trim().slice(0, 24), copy: String(w.copy || '').trim().slice(0, 200), dim: String(w.dim || '').slice(0, 30), kb: Math.max(0, Number(w.kb) || 0),
     insignia: w.insignia === 'dorada' ? 'dorada' : 'normal',
