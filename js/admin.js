@@ -492,7 +492,7 @@ function editor(orig) {
       "Sólo archivo digital"
     ];
 
-    const galleriesList = ["GALERÍA I", "GALERÍA II", "GALERÍA III", "GALERÍA IV", "GALERÍA V", "GALERÍA VI", "GALERÍA VII"];
+    const galleriesList = ["GALERÍA I", "GALERÍA II", "GALERÍA III", "GALERÍA IV", "GALERÍA V", "GALERÍA VI", "GALERÍA VII", "GALERÍA VIII", "GALERÍA IX"]; 
 
     // Helper for Image metadata format detection
     const getFormat = (url) => {
@@ -782,7 +782,7 @@ function editor(orig) {
       'state-icon-button'
     );
     stateSelect.classList.add('state-icon-choice-row');
-    const gallerySpineColors = ['#985e59', '#7790a3', '#758b76', '#a88a5b', '#8476a1', '#588b8c', '#9a6f80'];
+    const gallerySpineColors = ['#985e59', '#7790a3', '#758b76', '#a88a5b', '#8476a1', '#588b8c', '#a09bb8', '#4b31b3', '#a07b5e'];
     const galleryIcons = galleriesList.map((_, index) => {
       const icon = svgNode('svg', {
         viewBox: '0 0 48 112',
@@ -807,7 +807,7 @@ function editor(orig) {
         'letter-spacing': 0.8,
         'text-anchor': 'middle'
       });
-      const romanNumeral = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][index];
+      const romanNumeral = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][index] || String(index + 1);
       volumeTitle.textContent = romanNumeral;
       icon.append(volumeTitle);
       return icon;

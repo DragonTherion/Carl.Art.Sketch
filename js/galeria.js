@@ -91,7 +91,7 @@ function render() {
 
   // Si no se ha seleccionado ninguna galería específica (T.galeriaActiva es null), mostramos las tarjetas de las Galerías
   if (!T.galeriaActiva) {
-    const galeriasNombres = ['GALERÍA I', 'GALERÍA II', 'GALERÍA III', 'GALERÍA IV', 'GALERÍA V', 'GALERÍA VI', 'GALERÍA VII'];
+    const galeriasNombres = ['GALERÍA I', 'GALERÍA II', 'GALERÍA III', 'GALERÍA IV', 'GALERÍA V', 'GALERÍA VI', 'GALERÍA VII', 'GALERÍA VIII', 'GALERÍA IX'];
     const galeriasVisibles = []; // Siempre mostraremos todas las galerías
     
     // Si hay galerías asociadas a obras las mostramos, de lo contrario mostramos todas
