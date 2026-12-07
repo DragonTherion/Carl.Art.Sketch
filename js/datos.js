@@ -221,6 +221,7 @@ T.publicar = function () {
 /* RESPALDO: archivo JSON con todo (obras, ajustes y contraseña cifrada) */
 const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()); };
 T.respaldar = function () {
+  if (!T.admin) return;
   const pkg = { formato: 'art-bocetos-respaldo', version: 1, fecha: new Date().toISOString(), datos: T.DB };
   const size = download('Art-BOCETOS-respaldo-' + stamp() + '.json', JSON.stringify(pkg, null, 1));
   toast('Respaldo guardado (' + (size / 1048576).toFixed(2) + ' MB, ' + T.DB.works.length + ' obras). Guárdalo en un lugar seguro.');
@@ -228,13 +229,16 @@ T.respaldar = function () {
 
 /* RESTAURACIÓN: carga un respaldo (o un obras.json) y reemplaza la galería actual */
 T.restaurar = function () {
+  if (!T.admin) return;
   const fi = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none' });
   document.body.append(fi);
   fi.addEventListener('change', async () => {
     const f = fi.files[0]; fi.remove(); if (!f) return;
+    if (!T.admin) return;
     if (f.size > 50 * 1024 * 1024) { toast('El respaldo supera el límite de 50 MB.'); return; }
     let src;
     try { src = JSON.parse(await f.text()); } catch (e) { toast('Ese archivo no es un JSON válido.'); return; }
+    if (!T.admin) return;
     const raw = src && src.datos ? src.datos : src;
     if (!raw || !Array.isArray(raw.works)) { toast('No parece un respaldo de Art-BOCETOS (no contiene obras).'); return; }
     const nuevo = normalizar(raw);

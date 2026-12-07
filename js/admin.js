@@ -3,6 +3,8 @@
 'use strict';
 const { $, h, clamp, toast, modal, closeModals, safeUrl, nextTick, hex, unhex, hashPw } = T;
 let bar = null;
+let backupMenu = null;
+let closeBackupMenuEvents = null;
 const retiredTechniques = new Set(['GARABATEO', 'ESCALONADO']);
 const techniqueKey = name => String(name || '').trim().toUpperCase();
 const isRetiredTechnique = name => retiredTechniques.has(techniqueKey(name));
@@ -17,7 +19,71 @@ const uniqueTechniques = techniques => {
 };
 
 function enterAdmin() { T.admin = true; try { localStorage.setItem(T.SS, '1'); } catch(e){} buildBar(); T.render(); }
-function exitAdmin() { T.admin = false; try { localStorage.removeItem(T.SS); } catch(e){} if(bar) bar.remove(); bar = null; document.body.classList.remove('is-admin'); closeModals(); T.render(); }
+function exitAdmin() { T.admin = false; try { localStorage.removeItem(T.SS); } catch(e){} closeBackupMenu(); if(bar) bar.remove(); bar = null; document.body.classList.remove('is-admin'); closeModals(); T.render(); }
+
+function makeAdminIcon(paths) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  paths.forEach(d => {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  });
+  return svg;
+}
+
+function closeBackupMenu() {
+  if (backupMenu) backupMenu.remove();
+  backupMenu = null;
+  if (closeBackupMenuEvents) closeBackupMenuEvents();
+  closeBackupMenuEvents = null;
+  const button = bar && bar.querySelector('[data-backup-menu]');
+  if (button) button.setAttribute('aria-expanded', 'false');
+}
+
+function toggleBackupMenu(button) {
+  if (!T.admin) return;
+  if (backupMenu) {
+    closeBackupMenu();
+    return;
+  }
+
+  const backup = h('button', { type: 'button', role: 'menuitem', onclick: () => {
+    closeBackupMenu();
+    T.respaldar();
+  } }, h('span', null, h('strong', null, 'RESPALDAR OBRAS'), h('small', null, 'Descargar respaldo en .json')));
+  const restore = h('button', { type: 'button', role: 'menuitem', onclick: () => {
+    closeBackupMenu();
+    T.restaurar();
+  } }, h('span', null, h('strong', null, 'RESTAURAR OBRAS'), h('small', null, 'Cargar respaldo desde .json')));
+  backupMenu = h('div', { class: 'pop', role: 'menu', 'aria-label': 'Respaldo de obras' }, backup, restore);
+  document.body.append(backupMenu);
+
+  const rect = button.getBoundingClientRect();
+  const left = Math.max(8, Math.min(rect.right - backupMenu.offsetWidth, window.innerWidth - backupMenu.offsetWidth - 8));
+  const top = Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - backupMenu.offsetHeight - 8));
+  backupMenu.style.left = left + 'px';
+  backupMenu.style.top = top + 'px';
+  button.setAttribute('aria-expanded', 'true');
+
+  const onPointerDown = event => {
+    if (!backupMenu || backupMenu.contains(event.target) || button.contains(event.target)) return;
+    closeBackupMenu();
+  };
+  const onKeyDown = event => {
+    if (event.key === 'Escape') {
+      closeBackupMenu();
+      button.focus();
+    }
+  };
+  document.addEventListener('pointerdown', onPointerDown, true);
+  document.addEventListener('keydown', onKeyDown, true);
+  closeBackupMenuEvents = () => {
+    document.removeEventListener('pointerdown', onPointerDown, true);
+    document.removeEventListener('keydown', onKeyDown, true);
+  };
+}
 
 function bindPreviewTilt(stage, card) {
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -118,9 +184,24 @@ async function resetPassword() {
 function buildBar() {
   if (bar) bar.remove();
   document.body.classList.add('is-admin');
+  const backupButton = h('button', {
+    type: 'button',
+    class: 'btn ibtn only',
+    title: 'Respaldar o restaurar obras',
+    'aria-label': 'Opciones de respaldo y restauración',
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+    'data-backup-menu': true,
+    onclick: event => {
+      event.stopPropagation();
+      toggleBackupMenu(backupButton);
+    }
+  }, makeAdminIcon(['M21 8v13H3V8', 'M1 3h22v5H1z', 'M10 12h4']), h('em', null, 'RESPALDO'),
+  makeAdminIcon(['m7 10 5 5 5-5', 'M12 15V3', 'M5 21h14']));
   bar = h('div', { class: 'abar' },
     h('span', { class: 'lbl' }, h('em', null, 'MODO ADMINISTRADOR')),
     h('button', { class: 'btn main', onclick: () => editor(null) }, 'SUBIR OBRA'),
+    backupButton,
     h('button', { class: 'btn', onclick: () => exitAdmin() }, 'SALIR'));
   document.body.append(bar);
 }
