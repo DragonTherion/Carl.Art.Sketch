@@ -40,7 +40,17 @@ const FRAME_PATTERNS = [
   { value: 'abstracto-04', label: 'Abstracto 04', src: 'img/patrones_marco/Abstracto_04.jpg' },
   { value: 'abstracto-05', label: 'Abstracto 05', src: 'img/patrones_marco/Abstracto_05.jpg' },
   { value: 'abstracto-06', label: 'Abstracto 06', src: 'img/patrones_marco/Abstracto_06.jpg' },
-  { value: 'abstracto-07', label: 'Abstracto 07', src: 'img/patrones_marco/Abstracto_07.jpg' }
+  { value: 'abstracto-07', label: 'Abstracto 07', src: 'img/patrones_marco/Abstracto_07.jpg' },
+  { value: 'abstracto-08', label: 'Abstracto 08', src: 'img/patrones_marco/Abstracto_08.jpg' },
+  { value: 'abstracto-09', label: 'Abstracto 09', src: 'img/patrones_marco/Abstracto_09.jpg' },
+  { value: 'abstracto-10', label: 'Abstracto 10', src: 'img/patrones_marco/Abstracto_10.jpg' },
+  { value: 'abstracto-11', label: 'Abstracto 11', src: 'img/patrones_marco/Abstracto_11.jpg' },
+  { value: 'abstracto-12', label: 'Abstracto 12', src: 'img/patrones_marco/Abstracto_12.jpg' },
+  { value: 'abstracto-13', label: 'Abstracto 13', src: 'img/patrones_marco/Abstracto_13.jpg' },
+  { value: 'abstracto-14', label: 'Abstracto 14', src: 'img/patrones_marco/Abstracto_14.jpg' },
+  { value: 'abstracto-15', label: 'Abstracto 15', src: 'img/patrones_marco/Abstracto_15.jpg' },
+  { value: 'abstracto-16', label: 'Abstracto 16', src: 'img/patrones_marco/Abstracto_16.jpg' },
+  { value: 'abstracto-17', label: 'Abstracto 17', src: 'img/patrones_marco/Abstracto_17.jpg' }
 ];
 
 function holoCardAttrs(effect) {
