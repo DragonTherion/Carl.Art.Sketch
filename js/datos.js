@@ -95,10 +95,23 @@ T.setHoloVars = function (el, nx, ny, opacity) {
   el.style.setProperty('--card-opacity', String(opacity));
 };
 
-const base = () => ({ updated: 0, site: { title: 'CARL ART SKETCHES', sub: '', copy: '' }, auth: null, works: [] });
+const base = () => ({ updated: 0, site: { title: 'CARL ART SKETCHES', sub: '', copy: '' }, auth: null, works: [], galleryOrdering: {} });
 
 const paletaOk = a => Array.isArray(a) ? a.filter(x => x && /^#[0-9a-f]{6}$/i.test(x.c)).slice(0, 8).map(x => ({ c: x.c.toLowerCase(), p: Math.min(100, Math.max(1, Number(x.p) || 1)) })) : [];
 const lista = a => Array.isArray(a) ? a.map(x => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, 12) : [];
+function normalizarOrdenGalerias(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const result = {};
+  for (const [gallery, setting] of Object.entries(value)) {
+    if (!setting || typeof setting !== 'object' || Array.isArray(setting)) continue;
+    const mode = ['recent', 'oldest', 'manual'].includes(setting.mode) ? setting.mode : 'recent';
+    const order = Array.isArray(setting.order)
+      ? [...new Set(setting.order.filter(id => typeof id === 'string').map(id => id.slice(0, 40)))].slice(0, 10000)
+      : [];
+    result[String(gallery).trim().slice(0, 80)] = { mode, order };
+  }
+  return result;
+}
 const listaFlexible = a => {
   if (Array.isArray(a)) return lista(a);
   if (typeof a !== 'string' || !a.trim()) return [];
@@ -117,6 +130,7 @@ const numerar = works => { (works || []).forEach((w, i) => { w.num = 'N.º ' + p
 function normalizar(o) {
   const d = base(); if (!o || typeof o !== 'object') return d;
   d.updated = Number(o.updated) || 0;
+  d.galleryOrdering = normalizarOrdenGalerias(o.galleryOrdering);
   if (o.site && typeof o.site === 'object') {
     if (typeof o.site.title === 'string' && o.site.title.trim() && o.site.title.trim() !== 'ARCHIVO DE BOCETOS') d.site.title = o.site.title.slice(0, 120);
     if (typeof o.site.copy === 'string') d.site.copy = o.site.copy.slice(0, 200);
@@ -198,6 +212,13 @@ T.cargar = async function () {
   pub = normalizar(pub); draft = draft ? normalizar(draft) : null;
   T.pubUpdated = pub.updated;
   T.DB = (draft && draft.updated >= pub.updated) ? draft : pub;
+  if (draft) {
+    for (const [gallery, setting] of Object.entries(draft.galleryOrdering)) {
+      if (!Object.prototype.hasOwnProperty.call(T.DB.galleryOrdering, gallery)) {
+        T.DB.galleryOrdering[gallery] = setting;
+      }
+    }
+  }
 };
 
 T.persist = function () {

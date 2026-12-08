@@ -98,7 +98,8 @@ async function initDB() {
       title TEXT NOT NULL DEFAULT 'CARL ART SKETCHES',
       sub TEXT NOT NULL DEFAULT '',
       copy TEXT NOT NULL DEFAULT '',
-      updated BIGINT NOT NULL DEFAULT 0
+      updated BIGINT NOT NULL DEFAULT 0,
+      gallery_ordering JSONB NOT NULL DEFAULT '{}'
     );
     CREATE TABLE IF NOT EXISTS admin_auth (
       id SERIAL PRIMARY KEY,
@@ -141,6 +142,7 @@ async function initDB() {
     ALTER TABLE works ADD COLUMN IF NOT EXISTS technique TEXT NOT NULL DEFAULT '';
     ALTER TABLE works ADD COLUMN IF NOT EXISTS materials TEXT NOT NULL DEFAULT '';
   `);
+  await pool.query(`ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS gallery_ordering JSONB NOT NULL DEFAULT '{}'`);
 
   const { rows } = await pool.query('SELECT COUNT(*)::int AS n FROM site_settings');
   if (rows[0].n === 0) {
@@ -169,29 +171,39 @@ initDB().catch(e => {
 /* ---- API publica ---- */
 app.get('/api/gallery', async (req,res) => {
   try {
-    const sRes = await pool.query('SELECT title, sub, copy, updated FROM site_settings LIMIT 1');
+    const sRes = await pool.query('SELECT title, sub, copy, updated, gallery_ordering FROM site_settings LIMIT 1');
     const wRes = await pool.query('SELECT * FROM works ORDER BY created DESC, id ASC');
     const site = sRes.rows[0] || { title: 'CARL ART SKETCHES', sub: '', copy: '', updated: Date.now() };
     const works = wRes.rows.map(rowToWork);
-    res.json({ updated: Number(site.updated) || Date.now(), site: { title: site.title, sub: site.sub, copy: site.copy }, works });
+    res.json({
+      updated: Number(site.updated) || Date.now(),
+      site: { title: site.title, sub: site.sub, copy: site.copy },
+      galleryOrdering: site.gallery_ordering || {},
+      works
+    });
   } catch (err) { console.error(err); res.status(500).json({ error: 'Error interno del servidor' }); }
 });
 
 app.post('/api/gallery', async (req,res) => {
   try {
-    const { site, works, refresh } = req.body || {};
+    const { site, works, galleryOrdering } = req.body || {};
     const now = Date.now();
+    const orderingJson = galleryOrdering && typeof galleryOrdering === 'object' && !Array.isArray(galleryOrdering)
+      ? JSON.stringify(galleryOrdering)
+      : null;
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       // Actualizar o crear settings
       const sRes = await client.query('SELECT COUNT(*)::int AS n FROM site_settings');
       if (sRes.rows[0].n === 0) {
-        await client.query('INSERT INTO site_settings (title, sub, copy, updated) VALUES ($1,$2,$3,$4)',
-          [(site && site.title) || 'CARL ART SKETCHES', (site && site.sub) || '', (site && site.copy) || '', now]);
+        await client.query('INSERT INTO site_settings (title, sub, copy, updated, gallery_ordering) VALUES ($1,$2,$3,$4,COALESCE($5::jsonb,\'{}\'))',
+          [(site && site.title) || 'CARL ART SKETCHES', (site && site.sub) || '', (site && site.copy) || '', now, orderingJson]);
       } else {
-        await client.query('UPDATE site_settings SET title = COALESCE($1, title), sub = COALESCE($2, sub), copy = COALESCE($3, copy), updated = $4',
-          [(site && site.title) || 'CARL ART SKETCHES', (site && site.sub) || '', (site && site.copy) || '', now]);
+        await client.query(`UPDATE site_settings
+          SET title = COALESCE($1, title), sub = COALESCE($2, sub), copy = COALESCE($3, copy),
+            updated = $4, gallery_ordering = COALESCE($5::jsonb, gallery_ordering)`,
+          [(site && site.title) || 'CARL ART SKETCHES', (site && site.sub) || '', (site && site.copy) || '', now, orderingJson]);
       }
       // UPSERT obras para evitar BORRADO total
       const list = Array.isArray(works) ? works : [];

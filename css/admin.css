@@ -34,6 +34,30 @@
 .pop strong{display:block;font-family:var(--disp);font-size:11px;letter-spacing:.2em;color:var(--acc2)}
 .pop small{display:block;margin-top:3px;font-size:12px;color:var(--dim)}
 
+.gallery-toolbar{position:relative;z-index:20;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#f0f9ff;border:1px solid #bae6fd;padding:12px 20px;border-radius:12px;margin-bottom:16px}
+.gallery-toolbar-actions{display:flex;align-items:center;gap:8px;min-width:0}
+.gallery-back-button{font-weight:700;background:#fff;border:1px solid #0284c7;color:#0284c7;padding:6px 16px;border-radius:20px;cursor:pointer}
+.gallery-sort-wrap{position:relative;z-index:1;flex:0 0 auto}
+.gallery-sort-wrap[open]{z-index:21}
+.gallery-sort-wrap>summary{list-style:none}
+.gallery-sort-wrap>summary::-webkit-details-marker{display:none}
+.gallery-sort-button{display:grid;place-items:center;width:38px;height:38px;padding:0;border-radius:50%;color:#0284c7;background:#fff;border-color:#bae6fd}
+.gallery-sort-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.gallery-sort-button:focus-visible,.gallery-back-button:focus-visible,.gallery-sort-option:focus-visible{outline:2px solid #0284c7;outline-offset:2px}
+.gallery-sort-menu{position:absolute;top:calc(100% + 8px);left:0;z-index:65;min-width:220px;padding:6px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,var(--panel1),var(--panel2));box-shadow:0 18px 38px var(--sh2)}
+.gallery-sort-option{display:block;width:100%;padding:10px 12px;border:0;border-radius:6px;background:none;color:var(--txt);text-align:left;font:inherit;font-size:12px;cursor:pointer}
+.gallery-sort-option:hover,.gallery-sort-option[aria-checked=true]{background:rgba(var(--acc-rgb),.12);color:var(--acc2)}
+.gallery-sort-option[aria-checked=true]::after{content:'✓';float:right}
+.gallery-toolbar-title{margin:0;color:#0284c7;font-family:var(--disp);font-size:14px;font-weight:800;text-align:right}
+:root[data-theme=dark] .gallery-toolbar{background:linear-gradient(180deg,var(--panel1),var(--panel2));border-color:var(--line)}
+:root[data-theme=dark] .gallery-back-button,:root[data-theme=dark] .gallery-sort-button{background:var(--field);color:var(--txt);border-color:var(--line)}
+:root[data-theme=dark] .gallery-toolbar-title{color:var(--txt)}
+.work-order-actions{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.work-order-actions .btn.mini{display:grid;place-items:center;width:34px;height:34px;margin-top:0;padding:0}
+.work-order-icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#grid>.work-manual-order{animation:none!important;opacity:1;transform:none}
+.gallery-apply-order{grid-column:1/-1;justify-self:center;margin:14px auto 24px}
+
 .modalbg{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:var(--veil);backdrop-filter:blur(6px);animation:fade .25s both;overflow:auto}
 .modal { width: min(90vw, var(--mw, 380px)); background: linear-gradient(180deg, var(--panel1), var(--panel2)); border: 1px solid var(--line); border-radius: 14px; padding: 22px 20px; box-shadow: 0 30px 90px var(--sh2); margin: auto; }
 .modal h2 { font-family: var(--disp); font-size: 13px; letter-spacing: .2em; color: var(--acc2); text-transform: uppercase; margin-bottom: 18px; font-weight: 700; width: 100%; text-align: center; }
@@ -68,6 +92,7 @@
 .stat{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 14px}
 .stat span{font-family:var(--disp);font-size:11px;letter-spacing:.16em;color:var(--acc2);padding:.55em .9em;border:1px solid var(--line);border-radius:6px;background:var(--field)}
 @media (max-width:760px){.abar .lbl em,.ibtn em{display:none}.abar .btn{padding:.7em .9em;font-size:10px;letter-spacing:.12em}.ibtn{padding:.62em .75em}}
+@media (max-width:560px){.gallery-toolbar{align-items:flex-start;padding:10px;gap:8px}.gallery-toolbar-actions{flex-wrap:wrap}.gallery-back-button{font-size:9px;padding:7px 10px}.gallery-toolbar-title{font-size:11px;align-self:center}}
 
 /* pestañas del editor */
 .tabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--line)}

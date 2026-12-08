@@ -1032,6 +1032,7 @@ function editor(orig) {
       const yPct = 50 + 33 * Math.sin(angle);
 
       const key = techniqueKey(techName);
+      const displayTechName = techName.toUpperCase();
       const isActive = selectableTechs.some(tech => techniqueKey(tech) === key);
 
       if (isActive) {
@@ -1049,7 +1050,7 @@ function editor(orig) {
         type: 'button',
         class: 'radial-node-btn' + (isActive ? ' active' : ''),
         style: `left:${xPct.toFixed(1)}%; top:${yPct.toFixed(1)}%;`,
-        'aria-label': techName,
+        'aria-label': displayTechName,
         'aria-pressed': String(isActive),
         onclick: () => {
           const techs = Array.isArray(m.techs) ? m.techs : [];
@@ -1060,7 +1061,7 @@ function editor(orig) {
         }
       },
         h('span', { class: 'radial-node-icon' }, techniqueIcon(techName)),
-        h('span', { class: 'radial-node-label' }, techName)
+        h('span', { class: 'radial-node-label' }, displayTechName)
       );
 
       nodesWrap.append(nodeBtn);
@@ -1070,41 +1071,6 @@ function editor(orig) {
       svgLines,
       centerNode,
       nodesWrap
-    );
-
-    const customTechInp = h('input', {
-      type: 'text',
-      class: 'custom-tech-input',
-      placeholder: '+ Añadir nuevo nodo personalizado... (presiona Enter)'
-    });
-
-    const addCustomTech = () => {
-      const val = customTechInp.value.trim();
-      if (isRetiredTechnique(val)) {
-        toast('Esa técnica se conserva en obras existentes, pero ya no puede añadirse.');
-        return;
-      }
-      if (val && !m.techs.some(tech => techniqueKey(tech) === techniqueKey(val))) {
-        m.techs.push(val);
-        customTechInp.value = '';
-        refresh();
-      }
-    };
-
-    customTechInp.onkeydown = e => {
-      if (e.key === 'Enter') { e.preventDefault(); addCustomTech(); }
-    };
-
-    const addTechBtn = h('button', {
-      type: 'button',
-      class: 'btn-add-circle',
-      title: 'Añadir nodo personalizado',
-      onclick: addCustomTech
-    }, '+');
-
-    const customTechRow = h('div', { class: 'custom-tech-row' },
-      customTechInp,
-      addTechBtn
     );
 
     const techSection = h('div', { class: 'tech-section-half' },
@@ -1123,8 +1089,7 @@ function editor(orig) {
               }, 'Desconectar todos')
             )
           ),
-          radialCanvas,
-          customTechRow
+          radialCanvas
         ),
         'tech-card-section'
       )

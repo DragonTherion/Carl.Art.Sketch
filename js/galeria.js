@@ -3,6 +3,7 @@
 'use strict';
 const { $, h, clamp, mkImg } = T;
 const act = new Map(); let gridRAF = 0, gprev = 0;
+const pendingGalleryOrders = new Map();
 const frameWorks = new WeakMap(), frameChecked = new WeakSet();
 const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
 function applyArtworkFrame(card) {
@@ -79,6 +80,117 @@ function gridLoop(now) {
   gridRAF = act.size ? requestAnimationFrame(gridLoop) : 0;
 }
 
+function gallerySetting(gallery) {
+  return T.DB.galleryOrdering[gallery] || { mode: 'recent', order: [] };
+}
+
+function sortGalleryWorks(works, setting) {
+  const sorted = [...works];
+  if (setting.mode === 'oldest') return sorted.sort((a, b) => (a.created || 0) - (b.created || 0));
+  if (setting.mode !== 'manual') return sorted.sort((a, b) => (b.created || 0) - (a.created || 0));
+
+  const positions = new Map((setting.order || []).map((id, index) => [id, index]));
+  return sorted.sort((a, b) => {
+    const aPosition = positions.has(a.id) ? positions.get(a.id) : Infinity;
+    const bPosition = positions.has(b.id) ? positions.get(b.id) : Infinity;
+    return aPosition - bPosition || (b.created || 0) - (a.created || 0);
+  });
+}
+
+function saveGallerySetting(gallery, setting) {
+  T.DB.galleryOrdering[gallery] = setting;
+  T.persist();
+  render();
+}
+
+function setGallerySortMode(gallery, mode) {
+  const previous = gallerySetting(gallery);
+  let order = previous.order || [];
+  if (mode === 'manual' && !order.length) {
+    order = sortGalleryWorks(
+      T.DB.works.filter(work => (work.gallery || 'GALERÍA I').toUpperCase() === gallery),
+      previous
+    ).map(work => work.id);
+  }
+  saveGallerySetting(gallery, { mode, order });
+}
+
+function moveGalleryWork(gallery, workId, direction) {
+  const setting = gallerySetting(gallery);
+  const grid = $('#grid');
+  const cards = Array.from(grid.querySelectorAll('.work[data-work-id]'));
+  const visibleIds = cards.map(card => card.dataset.workId);
+  const visibleIndex = visibleIds.indexOf(workId);
+  const targetVisibleIndex = visibleIndex + direction;
+  if (visibleIndex < 0 || targetVisibleIndex < 0 || targetVisibleIndex >= visibleIds.length) return;
+
+  const works = T.DB.works.filter(work => (work.gallery || 'GALERÍA I').toUpperCase() === gallery);
+  const order = pendingGalleryOrders.get(gallery) || sortGalleryWorks(
+    works,
+    { ...setting, mode: 'manual' }
+  ).map(work => work.id);
+  const currentIndex = order.indexOf(workId);
+  const targetIndex = order.indexOf(visibleIds[targetVisibleIndex]);
+  if (currentIndex < 0 || targetIndex < 0) return;
+  [order[currentIndex], order[targetIndex]] = [order[targetIndex], order[currentIndex]];
+  pendingGalleryOrders.set(gallery, order);
+
+  const currentCard = cards[visibleIndex];
+  const targetCard = cards[targetVisibleIndex];
+  if (direction < 0) grid.insertBefore(currentCard, targetCard);
+  else grid.insertBefore(targetCard, currentCard);
+
+  const reorderedCards = Array.from(grid.querySelectorAll('.work[data-work-id]'));
+  reorderedCards.forEach((card, index) => {
+    card.querySelector('[aria-label="Mover hacia arriba"]').disabled = index === 0;
+    card.querySelector('[aria-label="Mover hacia abajo"]').disabled = index === reorderedCards.length - 1;
+  });
+  grid.querySelector('.gallery-apply-order').disabled = !hasPendingGalleryOrder(gallery);
+}
+
+function hasPendingGalleryOrder(gallery) {
+  const pending = pendingGalleryOrders.get(gallery);
+  if (!pending) return false;
+  const saved = gallerySetting(gallery).order || [];
+  return pending.length !== saved.length || pending.some((id, index) => id !== saved[index]);
+}
+
+function applyGalleryOrder(gallery) {
+  if (!hasPendingGalleryOrder(gallery)) return;
+  const setting = gallerySetting(gallery);
+  const order = pendingGalleryOrders.get(gallery);
+  pendingGalleryOrders.delete(gallery);
+  saveGallerySetting(gallery, { ...setting, mode: 'manual', order });
+}
+
+function orderArrowIcon(direction) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'work-order-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', direction < 0 ? 'M12 19V5M5 12l7-7 7 7' : 'M12 5v14M19 12l-7 7-7-7');
+  svg.append(path);
+  return svg;
+}
+
+function sortIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  [
+    ['path', { d: 'M4 6h16M7 12h10M10 18h4' }],
+    ['circle', { cx: 8, cy: 6, r: 1.5 }],
+    ['circle', { cx: 15, cy: 12, r: 1.5 }],
+    ['circle', { cx: 12, cy: 18, r: 1.5 }]
+  ].forEach(([tag, attrs]) => {
+    const shape = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attrs).forEach(([name, value]) => shape.setAttribute(name, value));
+    svg.append(shape);
+  });
+  return svg;
+}
+
 function render() {
   const DB = T.DB, grid = $('#grid');
   T.setTitle(DB.site.title || ''); $('#siteSub').textContent = DB.site.sub || ''; $('#yr').textContent = new Date().getFullYear();
@@ -97,7 +209,7 @@ function render() {
     // Si hay galerías asociadas a obras las mostramos, de lo contrario mostramos todas
     const listGal = galeriasNombres;
 
-    const galGrid = h('div', { class: 'galerias-container', style: 'grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; width: 100%; max-width: 1100px; margin: 0 auto; padding: 20px 0;' },
+    const galGrid = h('div', { class: 'galerias-container' },
       ...listGal.map(gName => {
         const obrasDeGaleria = DB.works.filter(w => (w.gallery || 'GALERÍA I').toUpperCase() === gName);
         const count = obrasDeGaleria.length;
@@ -106,14 +218,11 @@ function render() {
 
         return h('div', { 
           class: 'galeria-card-pro',
-          style: 'background: #ffffff; border: 1px solid #cbd5e1; border-radius: 16px; padding: 20px; text-align: center; cursor: pointer; box-shadow: 0 10px 25px rgba(0,0,0,0.05); transition: transform 0.3s ease, box-shadow 0.3s ease;',
-          onclick: () => { T.galeriaActiva = gName; render(); },
-          onmouseenter: e => { e.currentTarget.style.transform = 'translateY(-6px)'; e.currentTarget.style.boxShadow = '0 18px 36px rgba(2, 132, 199, 0.15)'; },
-          onmouseleave: e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 10px 25px rgba(0,0,0,0.05)'; }
+          onclick: () => { T.galeriaActiva = gName; render(); }
         },
-          coverImg ? h('div', { style: 'height: 180px; overflow: hidden; border-radius: 10px; margin-bottom: 14px; background: #f1f5f9;' }, h('img', { src: coverImg, style: 'width:100%; height:100%; object-fit:cover;' })) : null,
-          h('h3', { style: 'font-family: var(--disp); font-size: 16px; font-weight: 800; color: #0f172a; letter-spacing: 0.1em; margin-bottom: 6px;' }, gName),
-          h('p', { style: 'font-size: 12px; color: #0284c7; font-weight: 700; text-transform: uppercase;' }, count + (count === 1 ? ' OBRA' : ' OBRAS'))
+          coverImg ? h('div', { class: 'galeria-card-cover' }, h('img', { src: coverImg })) : null,
+          h('h3', null, gName),
+          h('p', null, count + (count === 1 ? ' OBRA' : ' OBRAS'))
         );
       })
     );
@@ -123,16 +232,44 @@ function render() {
   }
 
   // Si HAY una galería seleccionada en T.galeriaActiva:
-  const obrasDeGaleria = lista.filter(w => (w.gallery || 'GALERÍA I').toUpperCase() === T.galeriaActiva.toUpperCase());
+  const gallery = T.galeriaActiva.toUpperCase();
+  const setting = gallerySetting(gallery);
+  const pendingOrder = pendingGalleryOrders.get(gallery);
+  const displaySetting = setting.mode === 'manual' && pendingOrder ? { ...setting, order: pendingOrder } : setting;
+  const obrasDeGaleria = sortGalleryWorks(
+    lista.filter(w => (w.gallery || 'GALERÍA I').toUpperCase() === gallery),
+    displaySetting
+  );
 
   // Botón para regresar al menú de Galerías
-  const backBar = h('div', { style: 'grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; background: #f0f9ff; border: 1px solid #bae6fd; padding: 12px 20px; border-radius: 12px; margin-bottom: 16px;' },
-    h('button', { 
-      class: 'btn', 
-      style: 'font-weight: 700; background: #ffffff; border: 1px solid #0284c7; color: #0284c7; padding: 6px 16px; border-radius: 20px; cursor: pointer;',
-      onclick: () => { T.galeriaActiva = null; render(); }
-    }, '← VOLVER A GALERÍAS'),
-    h('h3', { style: 'font-family: var(--disp); font-size: 14px; font-weight: 800; color: #0284c7; margin: 0;' }, T.galeriaActiva + ' (' + obrasDeGaleria.length + ' OBRAS)')
+  const backButton = h('button', {
+    type: 'button',
+    class: 'btn gallery-back-button',
+    onclick: () => { T.galeriaActiva = null; render(); }
+  }, '← VOLVER A GALERÍAS');
+  const sortMenu = T.admin ? h('details', { class: 'gallery-sort-wrap' },
+    h('summary', {
+      class: 'btn gallery-sort-button',
+      title: 'Organizar obras',
+      'aria-label': 'Opciones para organizar las obras'
+    }, sortIcon()),
+    h('div', { class: 'gallery-sort-menu', role: 'radiogroup', 'aria-label': 'Orden de las obras' },
+      ...[
+        ['recent', 'Fecha más reciente'],
+        ['oldest', 'Fecha más antigua'],
+        ['manual', 'Organización manual']
+      ].map(([mode, label]) => h('button', {
+        type: 'button',
+        class: 'gallery-sort-option',
+        role: 'radio',
+        'aria-checked': String(setting.mode === mode),
+        onclick: () => setGallerySortMode(gallery, mode)
+      }, label))
+    )
+  ) : null;
+  const backBar = h('div', { class: 'gallery-toolbar' },
+    h('div', { class: 'gallery-toolbar-actions' }, backButton, sortMenu),
+    h('h3', { class: 'gallery-toolbar-title' }, T.galeriaActiva + ' (' + obrasDeGaleria.length + ' OBRAS)')
   );
 
   grid.append(backBar);
@@ -142,7 +279,8 @@ function render() {
     return;
   }
 
-  [...obrasDeGaleria].sort((a, b) => (b.created || 0) - (a.created || 0)).forEach((w, i) => {
+  const manualOrdering = T.admin && setting.mode === 'manual';
+  obrasDeGaleria.forEach((w, i) => {
     const { persp } = cardEl(w, false);
     const cap = h('div', { class: 'cap' },
       h('h3', {
@@ -159,8 +297,39 @@ function render() {
       class: 'btn mini',
       'data-edit-work-id': w.id
     }, 'EDITAR'));
-    grid.append(h('article', { class: 'work', style: '--i:' + i }, persp, cap));
+    if (manualOrdering) {
+      const currentIndex = obrasDeGaleria.findIndex(work => work.id === w.id);
+      cap.append(h('div', { class: 'work-order-actions' },
+        h('button', {
+          type: 'button',
+          class: 'btn mini',
+          'aria-label': 'Mover hacia arriba',
+          title: 'Mover hacia arriba',
+          disabled: currentIndex === 0,
+          onclick: () => moveGalleryWork(gallery, w.id, -1)
+        }, orderArrowIcon(-1)),
+        h('button', {
+          type: 'button',
+          class: 'btn mini',
+          'aria-label': 'Mover hacia abajo',
+          title: 'Mover hacia abajo',
+          disabled: currentIndex === obrasDeGaleria.length - 1,
+          onclick: () => moveGalleryWork(gallery, w.id, 1)
+        }, orderArrowIcon(1))
+      ));
+    }
+    grid.append(h('article', {
+      class: 'work' + (manualOrdering ? ' work-manual-order' : ''),
+      style: '--i:' + i,
+      'data-work-id': w.id
+    }, persp, cap));
   });
+  if (manualOrdering) grid.append(h('button', {
+    type: 'button',
+    class: 'btn main gallery-apply-order',
+    disabled: !hasPendingGalleryOrder(gallery),
+    onclick: () => applyGalleryOrder(gallery)
+  }, 'APLICAR CAMBIOS'));
 }
 T.cardEl = cardEl; T.render = render;
 })(window.TCG);
