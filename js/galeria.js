@@ -247,7 +247,7 @@ function render() {
             ...obrasDeGaleria.filter(w => w !== portada).slice(0, 4).map((w, idx) => 
               h('div', { class: `deck-card card-back-${idx + 1}` }, h('img', { src: w.img }))
             ),
-            h('div', { class: 'galeria-card-cover-img' }, h('img', { src: coverImg }))
+            h('div', { class: 'deck-card card-front galeria-card-cover-img' }, h('img', { src: coverImg }))
           ) : null,
           h('h3', null, gName),
           h('p', null, count + (count === 1 ? ' OBRA' : ' OBRAS'))
