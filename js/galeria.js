@@ -216,6 +216,61 @@ function render() {
         const portada = obrasDeGaleria.find(w => w.galleryCover) || obrasDeGaleria[0];
         const coverImg = portada ? portada.img : '';
 
+        // Preparar cartas para el mazo en abanico
+        let deckCardsElements = [];
+        if (coverImg && portada) {
+          const secundarias = obrasDeGaleria.filter(w => w !== portada).slice(0, 4);
+          let mazoObras = [];
+          if (secundarias.length === 0) {
+            mazoObras = [{ w: portada, pos: 0, isFront: true, backIdx: 0 }];
+          } else if (secundarias.length === 1) {
+            mazoObras = [
+              { w: secundarias[0], pos: -1, isFront: false, backIdx: 1 },
+              { w: portada, pos: 1, isFront: true, backIdx: 0 }
+            ];
+          } else if (secundarias.length === 2) {
+            mazoObras = [
+              { w: secundarias[0], pos: -1, isFront: false, backIdx: 1 },
+              { w: portada, pos: 0, isFront: true, backIdx: 0 },
+              { w: secundarias[1], pos: 1, isFront: false, backIdx: 2 }
+            ];
+          } else if (secundarias.length === 3) {
+            mazoObras = [
+              { w: secundarias[0], pos: -2, isFront: false, backIdx: 4 },
+              { w: secundarias[1], pos: -1, isFront: false, backIdx: 3 },
+              { w: portada, pos: 0, isFront: true, backIdx: 0 },
+              { w: secundarias[2], pos: 1, isFront: false, backIdx: 2 }
+            ];
+          } else {
+            mazoObras = [
+              { w: secundarias[0], pos: -2, isFront: false, backIdx: 4 },
+              { w: secundarias[1], pos: -1, isFront: false, backIdx: 3 },
+              { w: portada, pos: 0, isFront: true, backIdx: 0 },
+              { w: secundarias[2], pos: 1, isFront: false, backIdx: 2 },
+              { w: secundarias[3], pos: 2, isFront: false, backIdx: 1 }
+            ];
+          }
+
+          deckCardsElements = mazoObras.map(item => {
+            const extraClass = item.isFront 
+              ? 'card-front galeria-card-cover-img' 
+              : `card-back card-back-${item.backIdx}`;
+            return h('div', {
+              class: `deck-card deck-card-pos-${item.pos} ${extraClass}`,
+              style: `--pos:${item.pos};`,
+              title: item.w.title || 'Ver obra',
+              onclick: (ev) => {
+                ev.stopPropagation();
+                T.galeriaActiva = gName;
+                render();
+                if (T.openViewer) {
+                  T.openViewer(item.w, ev.currentTarget);
+                }
+              }
+            }, h('img', { src: item.w.img, alt: item.w.title || '' }));
+          });
+        }
+
         return h('div', { 
           class: 'galeria-card-pro',
           onclick: (e) => {
@@ -243,12 +298,7 @@ function render() {
             }, 1600); // 1.6s para dar tiempo a que termine con gracia la animación de 1.5s
           }
         },
-          coverImg ? h('div', { class: 'galeria-card-cover casino-deck' },
-            ...obrasDeGaleria.filter(w => w !== portada).slice(0, 4).map((w, idx) => 
-              h('div', { class: `deck-card card-back-${idx + 1}` }, h('img', { src: w.img }))
-            ),
-            h('div', { class: 'deck-card card-front galeria-card-cover-img' }, h('img', { src: coverImg }))
-          ) : null,
+          coverImg ? h('div', { class: 'galeria-card-cover casino-deck' }, ...deckCardsElements) : null,
           h('h3', null, gName),
           h('p', null, count + (count === 1 ? ' OBRA' : ' OBRAS'))
         );
