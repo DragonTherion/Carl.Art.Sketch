@@ -540,16 +540,20 @@ function editor(orig) {
     const hasImg = !!m.img && safeUrl(m.img);
     const thumbCard = T.cardEl({ ...m, fit: 'contain' }, true);
     const thumbWrapper = h('div', { class: 'mini-thumb-wrapper' }, thumbCard.persp);
-    const galleryCoverSwitch = createSwitch('', 'gallery-cover', m.galleryCover, val => {
+    const galleryCoverSwitch = createSwitch('Elegir carta de portada', 'gallery-cover', m.galleryCover, val => {
       m.galleryCover = val;
     });
     galleryCoverSwitch.classList.add('gallery-cover-toggle');
-    galleryCoverSwitch.setAttribute('data-tooltip', 'Elegir carta de portada');
     const galleryCoverInput = galleryCoverSwitch.querySelector('input');
     galleryCoverInput.setAttribute('aria-label', 'Elegir carta de portada');
     galleryCoverInput.disabled = !hasImg;
     const galleryCoverControl = h('div', { class: 'gallery-cover-control' },
-      galleryCoverSwitch
+      galleryCoverSwitch,
+      h('small', { class: 'gallery-cover-hint' },
+        hasImg
+          ? 'Una portada por galería; al activarla, reemplaza la anterior.'
+          : 'Añade una imagen para elegir una portada.'
+      )
     );
 
     const backPreviewParts = [];
@@ -1485,7 +1489,6 @@ function editor(orig) {
           const workGallery = String(work.gallery || 'GALERÍA I').trim().toUpperCase();
           if (work.id !== m.id && workGallery === selectedGallery) work.galleryCover = false;
         });
-      }
       T.persist();
       md.close();
       T.render();
