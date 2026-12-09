@@ -237,15 +237,22 @@ function render() {
               const half = Math.ceil(j / 2);
               cp = (j % 2 === 1) ? Math.min(half, 2) : Math.max(-half, -2);
             }
+            const prem = !!w.premium;
+            const effect = w.holoEffect || (prem ? 'classic' : 'none');
+            const cssHolo = prem && effect !== 'classic' && effect !== 'none';
+            const holoLayers = cssHolo ? [h('div', { class: 'card__glitter' }), h('div', { class: 'card__shine' }), h('div', { class: 'card__glare' }), h('div', { class: 'card__glare2' })] : [];
+            const effectClasses = cssHolo ? T.holoCardClasses(effect) : [];
+
             const card = h('div', {
-              class: 'deck-card' + (w === portada ? ' card-front' : ''),
+              class: 'deck-card' + (w === portada ? ' card-front' : '') + (cssHolo ? ' card holo-effect-active ' + effectClasses.join(' ') : ''),
+              ...(cssHolo ? T.holoCardAttrs(effect) : {}),
               style: `--i:${cp};z-index:${10 - Math.abs(cp)};`,
               title: w.title || 'Ver obra',
               onclick: (ev) => {
                 ev.stopPropagation();
                 if (T.openViewer) T.openViewer(w, ev.currentTarget);
               }
-            }, h('img', { src: w.img, alt: w.title || '' }), h('div', { class: 'deck-glare' }));
+            }, h('img', { src: w.img, alt: w.title || '' }), ...holoLayers, T.marco(w.framePattern));
             card.dataset.idx = String(j);
             card.dataset.clamp = String(cp);
             return card;
@@ -270,18 +277,7 @@ function render() {
               card.classList.toggle('card-front', Math.abs(d) < 0.5);
               if (Math.abs(d) < 0.5) frontIdx = k;
             });
-            if (frontIdx !== prevFront) {
-              prevFront = frontIdx;
-              const frontCard = cards.find(c => Number(c.dataset.idx) === frontIdx);
-              if (frontCard) {
-                const glare = frontCard.querySelector('.deck-glare');
-                if (glare) {
-                  glare.classList.remove('sweep');
-                  void glare.offsetWidth;
-                  glare.classList.add('sweep');
-                }
-              }
-            }
+            prevFront = frontIdx;
           };
 
           const step = () => {

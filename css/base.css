@@ -147,26 +147,7 @@ body.is-admin #app{padding-top:54px}
   pointer-events: none;
 }
 
-/* Reflejo brillante individual en cada carta */
-.deck-glare {
-  position: absolute;
-  inset: 0;
-  z-index: 2000;
-  pointer-events: none;
-  border-radius: 12px;
-  background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,0.4) 46%, rgba(255,255,255,0.1) 55%, transparent 68%);
-  transform: translateX(-130%);
-  opacity: 0;
-}
-.deck-glare.sweep {
-  animation: glareSweep .55s cubic-bezier(.4, 0, .2, 1) forwards;
-}
-@keyframes glareSweep {
-  0% { transform: translateX(-130%); opacity: 0; }
-  15% { opacity: 1; }
-  85% { opacity: 1; }
-  100% { transform: translateX(130%); opacity: 0; }
-}
+
 
 /* Desplegada (abanico/carrusel) al alternar con clic derecho: posición controlada por JS */
 
