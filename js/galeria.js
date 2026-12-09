@@ -213,14 +213,42 @@ function render() {
       ...listGal.map(gName => {
         const obrasDeGaleria = DB.works.filter(w => (w.gallery || 'GALERÍA I').toUpperCase() === gName);
         const count = obrasDeGaleria.length;
-        const primeraObra = obrasDeGaleria[0];
-        const coverImg = primeraObra ? primeraObra.img : '';
+        const portada = obrasDeGaleria.find(w => w.galleryCover) || obrasDeGaleria[0];
+        const coverImg = portada ? portada.img : '';
 
         return h('div', { 
           class: 'galeria-card-pro',
-          onclick: () => { T.galeriaActiva = gName; render(); }
+          onclick: (e) => {
+            const card = e.currentTarget;
+            if (card.classList.contains('is-opening')) return;
+
+            // Calcular centro de pantalla
+            const r = card.getBoundingClientRect();
+            const dx = (window.innerWidth / 2) - (r.left + r.width / 2);
+            const dy = (window.innerHeight / 2) - (r.top + r.height / 2);
+            card.style.setProperty('--dx', `${dx}px`);
+            card.style.setProperty('--dy', `${dy}px`);
+
+            // Mover la tarjeta al body para escapar del blur del contenedor #app
+            const placeholder = document.createComment('card-placeholder');
+            card.parentNode.insertBefore(placeholder, card);
+            document.body.appendChild(card);
+            card.classList.add('is-opening');
+            document.body.classList.add('gallery-animating');
+
+            setTimeout(() => {
+              T.galeriaActiva = gName;
+              document.body.classList.remove('gallery-animating');
+              render();
+            }, 1600); // 1.6s para dar tiempo a que termine con gracia la animación de 1.5s
+          }
         },
-          coverImg ? h('div', { class: 'galeria-card-cover' }, h('img', { src: coverImg })) : null,
+          coverImg ? h('div', { class: 'galeria-card-cover casino-deck' },
+            ...obrasDeGaleria.filter(w => w !== portada).slice(0, 4).map((w, idx) => 
+              h('div', { class: `deck-card card-back-${idx + 1}` }, h('img', { src: w.img }))
+            ),
+            h('div', { class: 'galeria-card-cover-img' }, h('img', { src: coverImg }))
+          ) : null,
           h('h3', null, gName),
           h('p', null, count + (count === 1 ? ' OBRA' : ' OBRAS'))
         );

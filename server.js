@@ -37,12 +37,13 @@ function rowToWork(w) {
     premium: !!w.premium, fit: w.fit === 'contain' ? 'contain' : 'cover',
     created: Number(w.created) || Date.now(),
     gallery: w.gallery || 'GALERÍA I', category: w.category || '',
-    technique: w.technique || '', materials: w.materials || ''
+    technique: w.technique || '', materials: w.materials || '',
+    galleryCover: !!w.gallery_cover
   };
 }
 
-const WORKS_COLS = 'id, title, "desc", img, year, paper, cats, techs, palette, file, num, copy, dim, kb, insignia, premium, holo_effect, fit, created, frame_pattern, gallery, category, technique, materials';
-const WORKS_PH = '($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)';
+const WORKS_COLS = 'id, title, "desc", img, year, paper, cats, techs, palette, file, num, copy, dim, kb, insignia, premium, holo_effect, fit, created, frame_pattern, gallery, category, technique, materials, gallery_cover';
+const WORKS_PH = '($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)';
 function workParams(w) {
   return [
     String(w.id).slice(0, 40), String(w.title || '').slice(0, 200), String(w.desc || '').slice(0, 2000),
@@ -58,7 +59,8 @@ function workParams(w) {
     String(w.framePattern || 'none').slice(0, 40),
     String(w.gallery || 'GALERÍA I'), String(w.category || ''),
     String(w.technique || ''),
-    Array.isArray(w.materials) ? JSON.stringify(w.materials) : String(w.materials || '')
+    Array.isArray(w.materials) ? JSON.stringify(w.materials) : String(w.materials || ''),
+    !!w.galleryCover
   ];
 }
 
@@ -126,7 +128,8 @@ async function initDB() {
       gallery TEXT NOT NULL DEFAULT 'GALERÍA I',
       category TEXT NOT NULL DEFAULT '',
       technique TEXT NOT NULL DEFAULT '',
-      materials TEXT NOT NULL DEFAULT ''
+      materials TEXT NOT NULL DEFAULT '',
+      gallery_cover BOOLEAN NOT NULL DEFAULT false
     );
     CREATE INDEX IF NOT EXISTS idx_works_created ON works (created DESC);
   `);
@@ -141,6 +144,7 @@ async function initDB() {
     ALTER TABLE works ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '';
     ALTER TABLE works ADD COLUMN IF NOT EXISTS technique TEXT NOT NULL DEFAULT '';
     ALTER TABLE works ADD COLUMN IF NOT EXISTS materials TEXT NOT NULL DEFAULT '';
+    ALTER TABLE works ADD COLUMN IF NOT EXISTS gallery_cover BOOLEAN NOT NULL DEFAULT false;
   `);
   await pool.query(`ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS gallery_ordering JSONB NOT NULL DEFAULT '{}'`);
 
@@ -219,7 +223,8 @@ app.post('/api/gallery', async (req,res) => {
             holo_effect = EXCLUDED.holo_effect, fit = EXCLUDED.fit,
             created = EXCLUDED.created, frame_pattern = EXCLUDED.frame_pattern,
             gallery = EXCLUDED.gallery, category = EXCLUDED.category,
-            technique = EXCLUDED.technique, materials = EXCLUDED.materials`,
+            technique = EXCLUDED.technique, materials = EXCLUDED.materials,
+            gallery_cover = EXCLUDED.gallery_cover`,
           workParams(w));
         synced++;
       }

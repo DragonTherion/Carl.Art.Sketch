@@ -150,6 +150,7 @@ function normalizar(o) {
     year: String(w.year || '').trim().slice(0, 12), paper: String(w.paper || '').trim().slice(0, 120), cats: lista(w.cats), techs: lista(w.techs).map(t => t === 'SCUMBLING' ? 'CIRCULARISMO' : t), palette: paletaOk(w.palette),
     year: String(w.year || '').trim().slice(0, 12), paper: String(w.paper || '').trim().slice(0, 120), 
     gallery: String(w.gallery || 'GALERÍA I').trim(),
+    galleryCover: !!w.galleryCover,
     category: String(w.category || '').trim(),
     technique: String(w.technique || '').trim(),
     materials: listaFlexible(w.materials),

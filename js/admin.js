@@ -333,9 +333,10 @@ function editor(orig) {
   let m = orig ? JSON.parse(JSON.stringify(orig)) : {
     title: '', desc: '', img: '', year: '', gallery: '', category: '',
     paper: '', state: '', premium: false, holoEffect: 'none', framePattern: 'none', techs: [],
-    cats: [],
+    cats: [], galleryCover: false,
     materials: [], history: '', palette: []
   };
+  m.galleryCover = !!m.galleryCover;
   if (!T.HOLO_EFFECTS.some(effect => effect.value === m.holoEffect)) {
     m.holoEffect = m.premium ? 'classic' : 'none';
   }
@@ -400,6 +401,11 @@ function editor(orig) {
         h('div', { class: 'editor-section-content' }, content)
       );
     };
+    const createSwitch = (label, id, checked, onToggle) => h('label', { class: 'sw' },
+      h('input', { type: 'checkbox', id, checked, onchange: e => onToggle(e.target.checked) }),
+      h('div', { class: 'tr' }),
+      h('span', { class: 't' }, label)
+    );
     const categoryIcons = {
       "Grafito y Lápices": makeIconSvg(
         ['path', { d: 'm5 19 2-5L17 4a2.1 2.1 0 0 1 3 3L10 17l-5 2Z' }],
@@ -534,6 +540,17 @@ function editor(orig) {
     const hasImg = !!m.img && safeUrl(m.img);
     const thumbCard = T.cardEl({ ...m, fit: 'contain' }, true);
     const thumbWrapper = h('div', { class: 'mini-thumb-wrapper' }, thumbCard.persp);
+    const galleryCoverSwitch = createSwitch('', 'gallery-cover', m.galleryCover, val => {
+      m.galleryCover = val;
+    });
+    galleryCoverSwitch.classList.add('gallery-cover-toggle');
+    galleryCoverSwitch.setAttribute('data-tooltip', 'Elegir carta de portada');
+    const galleryCoverInput = galleryCoverSwitch.querySelector('input');
+    galleryCoverInput.setAttribute('aria-label', 'Elegir carta de portada');
+    galleryCoverInput.disabled = !hasImg;
+    const galleryCoverControl = h('div', { class: 'gallery-cover-control' },
+      galleryCoverSwitch
+    );
 
     const backPreviewParts = [];
     const updateBackPreviewPart = part => {
@@ -627,7 +644,7 @@ function editor(orig) {
 
     // Detailed image info fields as requested
     const imgInfoBox = h('div', { class: 'imginfo-box-pro' },
-      h('div', { style: 'display: flex; gap: 12px; align-items: center;' },
+      h('div', { class: 'imginfo-front-row' },
         thumbWrapper,
         h('div', { class: 'imginfo-details' },
           h('div', { class: 'tag-row-pro' },
@@ -638,7 +655,8 @@ function editor(orig) {
           h('p', { class: 'info-txt-pro' }, h('b', null, 'Dimensiones: '), hasImg ? (m.dim || '473 x 640 px') : 'Sin datos'),
           h('p', { class: 'info-txt-pro' }, h('b', null, 'Kbyte: '), hasImg ? ((m.kb || 142) + ' KB') : '0 KB'),
           h('p', { class: 'info-txt-pro' }, h('b', null, 'Formato: '), hasImg ? getFormat(m.img) : 'Desconocido')
-        )
+        ),
+        galleryCoverControl
       ),
       h('div', { style: 'display: flex; gap: 12px; align-items: center; margin-top: 10px; border-top: 1px solid rgba(0,0,0,0.06); padding-top: 10px;' },
         backThumbWrapper,
@@ -943,16 +961,6 @@ function editor(orig) {
     }));
     const framePatternSelect = h('div', { class: 'pattern-icon-picker' }, patternIconOptions);
     showPatternPreview(selectedFramePattern());
-
-    // Switch style helper for patterns
-    const createSwitch = (label, id, checked, onToggle) => {
-      const sw = h('label', { class: 'sw' },
-        h('input', { type: 'checkbox', checked: checked, onchange: e => onToggle(e.target.checked) }),
-        h('div', { class: 'tr' }),
-        h('span', { class: 't' }, label)
-      );
-      return sw;
-    };
 
     const delanteSwitch = createSwitch('DELANTE', 'delante', m.framePatternPos === 'front', val => {
         m.framePatternPos = val ? 'front' : (m.framePatternPos === 'front' ? 'none' : m.framePatternPos);
@@ -1470,6 +1478,13 @@ function editor(orig) {
       } else {
         m.id = 'work-' + Date.now();
         T.DB.works.unshift(m);
+      }
+      if (m.galleryCover) {
+        const selectedGallery = String(m.gallery || 'GALERÍA I').trim().toUpperCase();
+        T.DB.works.forEach(work => {
+          const workGallery = String(work.gallery || 'GALERÍA I').trim().toUpperCase();
+          if (work.id !== m.id && workGallery === selectedGallery) work.galleryCover = false;
+        });
       }
       T.persist();
       md.close();
