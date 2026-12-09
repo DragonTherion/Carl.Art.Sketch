@@ -59,11 +59,25 @@ body.is-admin #app{padding-top:54px}
   position: absolute;
   inset: 0;
   border-radius: 10px;
-  background: var(--panel2);
-  border: 1px solid rgba(var(--acc-rgb),.15);
-  box-shadow: 0 4px 10px rgba(0,0,0,.25);
-  transition: transform .5s cubic-bezier(.17,1,.3,1), opacity .4s ease;
-  pointer-events: none;
+  background: transparent !important;
+  border: none;
+  box-shadow: none;
+  transition: transform .4s cubic-bezier(.17,1,.3,1), opacity .4s ease, box-shadow .4s ease;
+  pointer-events: auto;
+  overflow: hidden;
+  filter: none !important;
+  cursor: pointer;
+}
+
+.deck-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+  filter: none !important;
+  opacity: 1 !important;
+  box-shadow: 0 4px 12px rgba(0,0,0,.25);
+  transition: transform .4s ease;
 }
 
 .card-back-4 { z-index: 1; transform: rotate(-4deg) translate(-6px, 2px) scale(.96); opacity: 1; }
@@ -71,12 +85,22 @@ body.is-admin #app{padding-top:54px}
 .card-back-2 { z-index: 3; transform: rotate(2deg) translate(3px, 1px) scale(.98); opacity: 1; }
 .card-back-1 { z-index: 4; transform: rotate(4deg) translate(6px, 2px) scale(.99); opacity: 1; }
 
-/* Efecto HOVER: Preparación */
-.galeria-card-pro:hover .galeria-card-cover-img { transform: translateY(-8px) rotateX(4deg); box-shadow: 0 15px 30px rgba(0,0,0,.3); }
-.galeria-card-pro:hover .card-back-4 { transform: rotate(-10deg) translate(-15px, -2px) scale(.96); }
-.galeria-card-pro:hover .card-back-3 { transform: rotate(-5deg) translate(-8px, -1px) scale(.98); }
-.galeria-card-pro:hover .card-back-2 { transform: rotate(5deg) translate(8px, -1px) scale(.98); }
-.galeria-card-pro:hover .card-back-1 { transform: rotate(10deg) translate(15px, -2px) scale(.99); }
+/* Efecto HOVER de la Galería: Despliegue del Mazo */
+.galeria-card-pro:hover .galeria-card-cover-img { transform: translateY(-12px) rotateX(4deg); box-shadow: 0 15px 30px rgba(0,0,0,.3); }
+.galeria-card-pro:hover .card-back-4 { transform: rotate(-14deg) translate(-22px, -6px) scale(0.96); }
+.galeria-card-pro:hover .card-back-3 { transform: rotate(-7deg) translate(-12px, -3px) scale(0.98); }
+.galeria-card-pro:hover .card-back-2 { transform: rotate(7deg) translate(12px, -3px) scale(0.98); }
+.galeria-card-pro:hover .card-back-1 { transform: rotate(14deg) translate(22px, -6px) scale(0.99); }
+
+/* Efecto HOVER individual en las cartas del mazo: Zoom y primer plano */
+.galeria-card-pro:hover .deck-card:hover {
+  transform: scale(1.18) translateY(-16px) !important;
+  z-index: 100 !important;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+}
+.galeria-card-pro:hover .deck-card:hover img {
+  transform: scale(1.05);
+}
 
 /* Efecto de blur en el fondo al abrir baraja (sin oscurecer) */
 body.gallery-animating #app {
