@@ -216,89 +216,148 @@ function render() {
         const portada = obrasDeGaleria.find(w => w.galleryCover) || obrasDeGaleria[0];
         const coverImg = portada ? portada.img : '';
 
-        // Preparar cartas para el mazo en abanico
-        let deckCardsElements = [];
+        // Preparar cartas para el mazo en abanico (portada centrada)
+        let fanController = null;
         if (coverImg && portada) {
-          const secundarias = obrasDeGaleria.filter(w => w !== portada).slice(0, 4);
-          let mazoObras = [];
-          if (secundarias.length === 0) {
-            mazoObras = [{ w: portada, pos: 0, isFront: true, backIdx: 0 }];
-          } else if (secundarias.length === 1) {
-            mazoObras = [
-              { w: secundarias[0], pos: -1, isFront: false, backIdx: 1 },
-              { w: portada, pos: 1, isFront: true, backIdx: 0 }
-            ];
-          } else if (secundarias.length === 2) {
-            mazoObras = [
-              { w: secundarias[0], pos: -1, isFront: false, backIdx: 1 },
-              { w: portada, pos: 0, isFront: true, backIdx: 0 },
-              { w: secundarias[1], pos: 1, isFront: false, backIdx: 2 }
-            ];
-          } else if (secundarias.length === 3) {
-            mazoObras = [
-              { w: secundarias[0], pos: -2, isFront: false, backIdx: 4 },
-              { w: secundarias[1], pos: -1, isFront: false, backIdx: 3 },
-              { w: portada, pos: 0, isFront: true, backIdx: 0 },
-              { w: secundarias[2], pos: 1, isFront: false, backIdx: 2 }
-            ];
-          } else {
-            mazoObras = [
-              { w: secundarias[0], pos: -2, isFront: false, backIdx: 4 },
-              { w: secundarias[1], pos: -1, isFront: false, backIdx: 3 },
-              { w: portada, pos: 0, isFront: true, backIdx: 0 },
-              { w: secundarias[2], pos: 1, isFront: false, backIdx: 2 },
-              { w: secundarias[3], pos: 2, isFront: false, backIdx: 1 }
-            ];
-          }
+          const fanWorks = [portada, ...obrasDeGaleria.filter(w => w !== portada)];
+          const N = fanWorks.length;
+          const angleStep = 55;
+          const R = 250;
+          const MAX_WINDOW = 3;
+          let sel = 0;
+          let targetSel = 0;
+          let raf = 0;
+          let spinVelocity = 0;
+          let glareEl = null;
+          let prevFront = -1;
 
-          deckCardsElements = mazoObras.map(item => {
-            const extraClass = item.isFront 
-              ? 'card-front galeria-card-cover-img' 
-              : `card-back card-back-${item.backIdx}`;
-            return h('div', {
-              class: `deck-card deck-card-pos-${item.pos} ${extraClass}`,
-              style: `--pos:${item.pos};`,
-              title: item.w.title || 'Ver obra',
+          const cards = fanWorks.map((w, j) => {
+            let cp = 0;
+            if (j > 0) {
+              const half = Math.ceil(j / 2);
+              cp = (j % 2 === 1) ? Math.min(half, 2) : Math.max(-half, -2);
+            }
+            const card = h('div', {
+              class: 'deck-card' + (w === portada ? ' card-front' : ''),
+              style: `--i:${cp};z-index:${10 - Math.abs(cp)};`,
+              title: w.title || 'Ver obra',
               onclick: (ev) => {
                 ev.stopPropagation();
-                T.galeriaActiva = gName;
-                render();
-                if (T.openViewer) {
-                  T.openViewer(item.w, ev.currentTarget);
+                if (T.openViewer) T.openViewer(w, ev.currentTarget);
+              }
+            }, h('img', { src: w.img, alt: w.title || '' }), h('div', { class: 'deck-glare' }));
+            card.dataset.idx = String(j);
+            card.dataset.clamp = String(cp);
+            return card;
+          });
+
+          const applyFan = () => {
+            let frontIdx = -1;
+            cards.forEach(card => {
+              const k = Number(card.dataset.idx);
+              const d = k - sel;
+              if (Math.abs(d) > MAX_WINDOW) {
+                card.style.opacity = '0';
+                card.style.pointerEvents = 'none';
+                return;
+              }
+              const ang = d * angleStep;
+              card.style.transformOrigin = '50% 50%';
+              card.style.transform = `rotateY(${ang.toFixed(2)}deg) translateZ(${R}px)`;
+              card.style.zIndex = String(Math.round(100 - Math.abs(d) * 10));
+              card.style.opacity = String(Math.max(0, 1 - Math.abs(d) * 0.18));
+              card.style.pointerEvents = 'auto';
+              card.classList.toggle('card-front', Math.abs(d) < 0.5);
+              if (Math.abs(d) < 0.5) frontIdx = k;
+            });
+            if (frontIdx !== prevFront) {
+              prevFront = frontIdx;
+              const frontCard = cards.find(c => Number(c.dataset.idx) === frontIdx);
+              if (frontCard) {
+                const glare = frontCard.querySelector('.deck-glare');
+                if (glare) {
+                  glare.classList.remove('sweep');
+                  void glare.offsetWidth;
+                  glare.classList.add('sweep');
                 }
               }
-            }, h('img', { src: item.w.img, alt: item.w.title || '' }));
-          });
+            }
+          };
+
+          const step = () => {
+            sel += (targetSel - sel) * 0.16 + spinVelocity;
+            spinVelocity *= 0.86;
+            if (sel < 0) { sel = 0; spinVelocity = 0; }
+            if (sel > N - 1) { sel = N - 1; spinVelocity = 0; }
+            applyFan();
+            if (Math.abs(targetSel - sel) > 0.0006 || Math.abs(spinVelocity) > 0.0001) {
+              raf = requestAnimationFrame(step);
+            } else {
+              sel = targetSel;
+              applyFan();
+              raf = 0;
+            }
+          };
+
+          const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
+
+          const collapseFan = () => {
+            if (raf) { cancelAnimationFrame(raf); raf = 0; }
+            spinVelocity = 0;
+            prevFront = -1;
+            cards.forEach(card => {
+              card.style.transition = '';
+              card.style.transform = '';
+              card.style.transformOrigin = '';
+              card.style.opacity = '';
+              card.style.pointerEvents = '';
+              const cp = Number(card.dataset.clamp);
+              card.style.zIndex = String(10 - Math.abs(cp));
+              card.classList.toggle('card-front', cp === 0);
+            });
+          };
+
+          fanController = {
+            build: () => {
+              const cover = h('div', { class: 'galeria-card-cover' }, ...cards);
+              cover.addEventListener('wheel', (e) => {
+                if (!cover.classList.contains('is-fanned')) return;
+                e.preventDefault();
+                targetSel += e.deltaY * 0.015;
+                targetSel = Math.max(0, Math.min(N - 1, targetSel));
+                spinVelocity += e.deltaY * 0.0005;
+                kick();
+              }, { passive: false });
+              return cover;
+            },
+            toggle: (fanned) => {
+              if (fanned) {
+                cards.forEach(c => { c.style.transition = 'none'; c.style.transformOrigin = '50% 50%'; });
+                applyFan();
+              } else {
+                collapseFan();
+              }
+            }
+          };
         }
 
-        return h('div', { 
+        const coverEl = fanController ? fanController.build() : null;
+
+        return h('div', {
           class: 'galeria-card-pro',
-          onclick: (e) => {
-            const card = e.currentTarget;
-            if (card.classList.contains('is-opening')) return;
-
-            // Calcular centro de pantalla
-            const r = card.getBoundingClientRect();
-            const dx = (window.innerWidth / 2) - (r.left + r.width / 2);
-            const dy = (window.innerHeight / 2) - (r.top + r.height / 2);
-            card.style.setProperty('--dx', `${dx}px`);
-            card.style.setProperty('--dy', `${dy}px`);
-
-            // Mover la tarjeta al body para escapar del blur del contenedor #app
-            const placeholder = document.createComment('card-placeholder');
-            card.parentNode.insertBefore(placeholder, card);
-            document.body.appendChild(card);
-            card.classList.add('is-opening');
-            document.body.classList.add('gallery-animating');
-
-            setTimeout(() => {
-              T.galeriaActiva = gName;
-              document.body.classList.remove('gallery-animating');
-              render();
-            }, 1600); // 1.6s para dar tiempo a que termine con gracia la animación de 1.5s
+          title: 'Clic derecho: desplegar/colapsar · Rueda: girar el mazo',
+          onclick: () => { T.galeriaActiva = gName; render(); },
+          oncontextmenu: (ev) => {
+            ev.preventDefault();
+            const card = ev.currentTarget;
+            const cover = card.querySelector('.galeria-card-cover');
+            if (!cover || !fanController) return;
+            const fanned = cover.classList.toggle('is-fanned');
+            card.classList.toggle('is-fanned', fanned);
+            fanController.toggle(fanned);
           }
         },
-          coverImg ? h('div', { class: 'galeria-card-cover casino-deck' }, ...deckCardsElements) : null,
+          coverEl,
           h('h3', null, gName),
           h('p', null, count + (count === 1 ? ' OBRA' : ' OBRAS'))
         );

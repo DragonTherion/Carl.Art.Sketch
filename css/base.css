@@ -36,29 +36,34 @@ body.is-admin #app{padding-top:54px}
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 120px;
+  gap: 70px;
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 60px 24px 140px 24px;
+  padding: 40px 24px 100px 24px;
 }
 .galeria-card-pro {
-  width: 100%;
-  max-width: 700px;
-  padding: 30px 20px;
+  width: 260px;
+  max-width: 90vw;
+  padding: 18px 18px 14px;
   border: none;
-  border-radius: 24px;
-  background: var(--panel);
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--panel1), var(--panel2));
   color: var(--txt);
   text-align: center;
   cursor: pointer;
   box-shadow: 0 12px 35px rgba(0, 0, 0, 0.22);
-  transition: transform .35s ease, box-shadow .35s ease;
+  transition: width .5s ease, transform .35s ease, box-shadow .35s ease;
   overflow: visible;
   display: flex;
   flex-direction: column;
   align-items: center;
   position: relative;
+}
+
+/* Al desplegar el carrusel, el recuadro se ensancha */
+.galeria-card-pro.is-fanned {
+  width: 720px;
 }
 
 .galeria-card-pro:hover {
@@ -67,22 +72,47 @@ body.is-admin #app{padding-top:54px}
 }
 .galeria-card-cover {
   position: relative;
+  z-index: 1;
   width: 100%;
-  height: 320px;
-  margin: 15px auto 25px auto;
+  height: 290px;
+  margin: 6px auto 12px auto;
   background: transparent;
-  perspective: 1600px;
+  perspective: 850px;
+  perspective-origin: 50% 45%;
   overflow: visible;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  transform-style: preserve-3d;
+  transition: transform .5s ease, height .5s ease;
 }
 
-/* Cartas del mazo dispuestas en abanico ancho por fila */
+/* Inclinación en perspectiva al desplegar el carrusel */
+.galeria-card-cover.is-fanned {
+  transform: rotateX(15deg);
+  height: 340px;
+}
+
+/* Reflejo de suelo bajo el carrusel */
+.galeria-card-cover.is-fanned::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  width: 70%;
+  height: 70px;
+  background: radial-gradient(ellipse at center, rgba(var(--acc-rgb), 0.28), transparent 70%);
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+/* Cartas del mazo centradas (colapsadas por defecto) */
 .deck-card {
   position: absolute;
-  width: 195px;
-  height: 273px;
+  left: 50%;
+  top: 50%;
+  width: 190px;
+  height: 266px;
+  margin-left: -95px;
+  margin-top: -133px;
   border-radius: 12px;
   background: var(--field);
   border: 1px solid rgba(255,255,255,0.15);
@@ -91,8 +121,11 @@ body.is-admin #app{padding-top:54px}
   pointer-events: auto;
   overflow: hidden;
   cursor: pointer;
-  transform-origin: 50% 120%;
+  transform-origin: 50% 115%;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
   filter: brightness(0.92);
+  transform: rotate(calc(var(--i) * 2deg)) translate(calc(var(--i) * 5px), calc(var(--i) * 1px));
 }
 
 .deck-card img {
@@ -101,65 +134,53 @@ body.is-admin #app{padding-top:54px}
   object-fit: cover;
   border-radius: 12px;
   display: block;
-  transition: transform .4s ease;
+}
+.deck-card.card-front { filter: brightness(1); }
+
+/* Reflejo brillante sobre cada carta */
+.deck-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: linear-gradient(115deg, rgba(255,255,255,0) 18%, rgba(255,255,255,0.22) 40%, rgba(255,255,255,0.06) 55%, rgba(255,255,255,0) 75%);
+  pointer-events: none;
 }
 
-/* Posiciones en reposo (mazo cerrado o semi-apilado) */
-.deck-card-pos--2 { z-index: 1; transform: rotate(-8deg) translate(-10px, 5px) scale(.92); }
-.deck-card-pos--1 { z-index: 2; transform: rotate(-4deg) translate(-5px, 2px) scale(.95); }
-.deck-card-pos-0  { z-index: 5; transform: rotate(0deg) translate(0, 0) scale(1); filter: brightness(1); }
-.deck-card-pos-1  { z-index: 3; transform: rotate(4deg) translate(5px, 2px) scale(.95); }
-.deck-card-pos-2  { z-index: 2; transform: rotate(8deg) translate(10px, 5px) scale(.92); }
-
-/* EFECTO HOVER SOBRE LA GALERÍA: Despliegue amplio en abanico a lo largo de la fila */
-.galeria-card-pro:hover .deck-card {
-  filter: brightness(1);
+/* Destello de reflejo al cambiar de carta */
+.galeria-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,0.5) 46%, rgba(255,255,255,0.12) 55%, transparent 68%);
+  transform: translateZ(300px) translateX(-130%);
+  opacity: 0;
 }
 
-.galeria-card-pro:hover .deck-card-pos--2 { transform: rotate(-24deg) translate(-210px, -15px) scale(0.96); z-index: 1; }
-.galeria-card-pro:hover .deck-card-pos--1 { transform: rotate(-12deg) translate(-105px, -8px) scale(0.98); z-index: 2; }
-.galeria-card-pro:hover .card-front  { transform: rotate(0deg) translateY(-18px) scale(1.03); z-index: 5; box-shadow: 0 18px 38px rgba(0,0,0,0.45); }
-.galeria-card-pro:hover .deck-card-pos-1 { transform: rotate(12deg) translate(105px, -8px) scale(0.98); z-index: 3; }
-.galeria-card-pro:hover .deck-card-pos-2 { transform: rotate(24deg) translate(210px, -15px) scale(0.96); z-index: 2; }
+.galeria-glare.sweep {
+  animation: glareSweep .55s cubic-bezier(.4, 0, .2, 1) forwards;
+}
 
-/* EFECTO HOVER INDIVIDUAL EN CARTA: Sobresale realista en su ángulo con zoom e iluminación */
-.galeria-card-pro:hover .deck-card-pos--2:hover {
-  transform: rotate(-24deg) translate(-210px, -70px) scale(1.22) !important;
+@keyframes glareSweep {
+  0% { transform: translateZ(300px) translateX(-130%); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateZ(300px) translateX(130%); opacity: 0; }
+}
+
+/* Desplegada (abanico/carrusel) al alternar con clic derecho: posición controlada por JS */
+
+/* En modo colapsado, solo la carta del frente es interactiva */
+.galeria-card-cover:not(.is-fanned) .deck-card:not(.card-front) {
+  pointer-events: none;
+}
+
+/* Carta individual: sobresale en su ángulo al pasar el mouse (colapsada) */
+.galeria-card-cover:not(.is-fanned) .deck-card:hover {
+  transform: rotate(calc(var(--i) * 2deg)) translate(calc(var(--i) * 5px), -22px) scale(1.1) !important;
   z-index: 1000 !important;
-  filter: brightness(1.25) contrast(1.1) !important;
-  box-shadow: 0 35px 65px rgba(0,0,0,0.65), 0 0 25px rgba(var(--acc-rgb), 0.5) !important;
-}
-
-.galeria-card-pro:hover .deck-card-pos--1:hover {
-  transform: rotate(-12deg) translate(-105px, -65px) scale(1.22) !important;
-  z-index: 1000 !important;
-  filter: brightness(1.25) contrast(1.1) !important;
-  box-shadow: 0 35px 65px rgba(0,0,0,0.65), 0 0 25px rgba(var(--acc-rgb), 0.5) !important;
-}
-
-.galeria-card-pro:hover .card-front:hover {
-  transform: translateY(-70px) scale(1.22) !important;
-  z-index: 1000 !important;
-  filter: brightness(1.25) contrast(1.1) !important;
-  box-shadow: 0 35px 65px rgba(0,0,0,0.65), 0 0 25px rgba(var(--acc-rgb), 0.5) !important;
-}
-
-.galeria-card-pro:hover .deck-card-pos-1:hover {
-  transform: rotate(12deg) translate(105px, -65px) scale(1.22) !important;
-  z-index: 1000 !important;
-  filter: brightness(1.25) contrast(1.1) !important;
-  box-shadow: 0 35px 65px rgba(0,0,0,0.65), 0 0 25px rgba(var(--acc-rgb), 0.5) !important;
-}
-
-.galeria-card-pro:hover .deck-card-pos-2:hover {
-  transform: rotate(24deg) translate(210px, -70px) scale(1.22) !important;
-  z-index: 1000 !important;
-  filter: brightness(1.25) contrast(1.1) !important;
-  box-shadow: 0 35px 65px rgba(0,0,0,0.65), 0 0 25px rgba(var(--acc-rgb), 0.5) !important;
-}
-
-.galeria-card-pro:hover .deck-card:hover img {
-  transform: scale(1.05);
+  filter: brightness(1.2) contrast(1.08) !important;
+  box-shadow: 0 30px 60px rgba(0,0,0,0.6), 0 0 25px rgba(var(--acc-rgb), 0.5) !important;
 }
 
 /* Efecto de blur en el fondo al abrir baraja (sin oscurecer) */
@@ -226,28 +247,6 @@ body.gallery-animating::after {
   filter: none !important;
 }
 
-.deck-card {
-  position: absolute;
-  inset: 0;
-  border-radius: 10px;
-  background: transparent !important;
-  border: none;
-  box-shadow: none;
-  transition: transform .5s cubic-bezier(.17,1,.3,1), opacity .4s ease;
-  pointer-events: none;
-  overflow: hidden;
-  filter: none !important;
-}
-
-.deck-card img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 10px;
-  filter: none !important;
-  opacity: 1 !important;
-}
-
 /* Keyframes para reparto fluido tipo baraja hacia los bordes y desvanecimiento */
 @keyframes dealCard1 {
   0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.95); opacity: 0; }
@@ -306,8 +305,8 @@ body.gallery-animating::after {
   z-index: 100004;
 }
 
-.galeria-card-pro h3{margin-bottom:6px;color:var(--txt);font-family:var(--disp);font-size:16px;font-weight:800;letter-spacing:.1em}
-.galeria-card-pro p{color:#0284c7;font-size:12px;font-weight:700;text-transform:uppercase}
+.galeria-card-pro h3{position:relative;z-index:1;margin-bottom:6px;color:var(--txt);font-family:var(--disp);font-size:16px;font-weight:800;letter-spacing:.1em}
+.galeria-card-pro p{position:relative;z-index:1;color:#0284c7;font-size:12px;font-weight:700;text-transform:uppercase}
 :root[data-theme=dark] .galeria-card-pro p{color:#7dd3fc}
 .work{display:flex;flex-direction:column;align-items:center;animation:rise .8s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(min(var(--i,0),14)*70ms)}
 @keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
@@ -339,3 +338,4 @@ body.shielded .tbtn{visibility:hidden}
 .hero>*,.work{will-change:translate}
 .hero .hero-cas{will-change:translate,transform}
 .hero .hero-cas .cas-bg{fill:#1b1b1f}
+
