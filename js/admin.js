@@ -1489,6 +1489,7 @@ function editor(orig) {
           const workGallery = String(work.gallery || 'GALERÍA I').trim().toUpperCase();
           if (work.id !== m.id && workGallery === selectedGallery) work.galleryCover = false;
         });
+      }
       T.persist();
       md.close();
       T.render();

@@ -66,13 +66,25 @@ function modal({ title, body, actions, wide }) {
 
   const bg = h('div', { class: 'modalbg', onpointerdown: e => { if (e.target === bg && !wide) close(); } });
   
-  // Evitar que el evento wheel / scroll se propague a la ventana principal
+  // Evitar que el evento wheel / scroll se propague a la ventana principal o mueva el fondo
   const stopScrollPropagation = e => {
     const target = e.target;
-    const scrollable = target.closest('.modal-body-content') || target.closest('.modal');
-    if (!scrollable) {
+    if (target === bg || !target.closest('.modal')) {
       e.preventDefault();
       return;
+    }
+    const scrollable = target.closest('.modal-body-content') || target.closest('.modal');
+    if (scrollable) {
+      const { scrollTop, scrollHeight, clientHeight } = scrollable;
+      const isScrollable = scrollHeight > clientHeight;
+      if (!isScrollable) {
+        e.preventDefault();
+      } else {
+        const delta = e.deltaY || 0;
+        if ((scrollTop === 0 && delta < 0) || (scrollTop + clientHeight >= scrollHeight && delta > 0)) {
+          e.preventDefault();
+        }
+      }
     }
   };
   bg.addEventListener('wheel', stopScrollPropagation, { passive: false });

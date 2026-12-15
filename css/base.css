@@ -66,17 +66,25 @@ body.is-admin #app{padding-top:54px}
   pointer-events: none;
 }
 
-.card-back-4 { z-index: 1; transform: rotate(-4deg) translate(-6px, 2px) scale(.96); opacity: 1; }
-.card-back-3 { z-index: 2; transform: rotate(-2deg) translate(-3px, 1px) scale(.98); opacity: 1; }
-.card-back-2 { z-index: 3; transform: rotate(2deg) translate(3px, 1px) scale(.98); opacity: 1; }
-.card-back-1 { z-index: 4; transform: rotate(4deg) translate(6px, 2px) scale(.99); opacity: 1; }
+.card-back-8 { z-index: 1; transform: rotate(-10deg) translate(-14px, 5px) scale(.93); opacity: 1; }
+.card-back-7 { z-index: 2; transform: rotate(-7deg) translate(-10px, 3px) scale(.95); opacity: 1; }
+.card-back-6 { z-index: 3; transform: rotate(-4deg) translate(-6px, 2px) scale(.97); opacity: 1; }
+.card-back-5 { z-index: 4; transform: rotate(-2deg) translate(-3px, 1px) scale(.98); opacity: 1; }
+.card-back-4 { z-index: 5; transform: rotate(2deg) translate(3px, 1px) scale(.98); opacity: 1; }
+.card-back-3 { z-index: 6; transform: rotate(4deg) translate(6px, 2px) scale(.97); opacity: 1; }
+.card-back-2 { z-index: 7; transform: rotate(7deg) translate(10px, 3px) scale(.95); opacity: 1; }
+.card-back-1 { z-index: 8; transform: rotate(10deg) translate(14px, 5px) scale(.93); opacity: 1; }
 
-/* Efecto HOVER: Preparación */
+/* Efecto HOVER: Preparación con 8 cartas */
 .galeria-card-pro:hover .galeria-card-cover-img { transform: translateY(-8px) rotateX(4deg); box-shadow: 0 15px 30px rgba(0,0,0,.3); }
-.galeria-card-pro:hover .card-back-4 { transform: rotate(-10deg) translate(-15px, -2px) scale(.96); }
-.galeria-card-pro:hover .card-back-3 { transform: rotate(-5deg) translate(-8px, -1px) scale(.98); }
-.galeria-card-pro:hover .card-back-2 { transform: rotate(5deg) translate(8px, -1px) scale(.98); }
-.galeria-card-pro:hover .card-back-1 { transform: rotate(10deg) translate(15px, -2px) scale(.99); }
+.galeria-card-pro:hover .card-back-8 { transform: rotate(-18deg) translate(-35px, -6px) scale(.93); }
+.galeria-card-pro:hover .card-back-7 { transform: rotate(-14deg) translate(-26px, -4px) scale(.95); }
+.galeria-card-pro:hover .card-back-6 { transform: rotate(-9deg) translate(-16px, -2px) scale(.97); }
+.galeria-card-pro:hover .card-back-5 { transform: rotate(-4deg) translate(-8px, -1px) scale(.98); }
+.galeria-card-pro:hover .card-back-4 { transform: rotate(4deg) translate(8px, -1px) scale(.98); }
+.galeria-card-pro:hover .card-back-3 { transform: rotate(9deg) translate(16px, -2px) scale(.97); }
+.galeria-card-pro:hover .card-back-2 { transform: rotate(14deg) translate(26px, -4px) scale(.95); }
+.galeria-card-pro:hover .card-back-1 { transform: rotate(18deg) translate(35px, -6px) scale(.93); }
 
 /* Efecto de blur en el fondo al abrir baraja (sin oscurecer) */
 body.gallery-animating #app {
@@ -164,63 +172,73 @@ body.gallery-animating::after {
   opacity: 1 !important;
 }
 
-/* Keyframes para reparto fluido tipo baraja hacia los bordes y desvanecimiento */
-@keyframes dealCard1 {
+/* Keyframes para reparto fluido de las 8 cartas hacia los 6 puntos cardinales */
+/* Izquierda (3 cartas) */
+@keyframes dealCard8 {
   0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.95); opacity: 0; }
-  15% { opacity: 1; transform: translate3d(-40px, -20px, 40px) rotate(-10deg) scale(1); }
-  60% { transform: translate3d(-32vw, -15vh, 90px) rotate(-45deg) scale(1.1); opacity: 1; }
-  100% { transform: translate3d(-52vw, -25vh, 120px) rotate(-65deg) scale(1.15); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate3d(-48vw, -12vh, 140px) rotate(-45deg) scale(1.12); opacity: 0; }
 }
-
-@keyframes dealCard2 {
+@keyframes dealCard7 {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.96); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate3d(-38vw, 15vh, 130px) rotate(-30deg) scale(1.1); opacity: 0; }
+}
+@keyframes dealCard6 {
   0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.97); opacity: 0; }
-  15% { opacity: 1; transform: translate3d(-20px, -10px, 50px) rotate(-5deg) scale(1); }
-  60% { transform: translate3d(-16vw, -8vh, 100px) rotate(-22deg) scale(1.08); opacity: 1; }
-  100% { transform: translate3d(-26vw, -12vh, 130px) rotate(-32deg) scale(1.12); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate3d(-26vw, -22vh, 120px) rotate(-18deg) scale(1.08); opacity: 0; }
 }
 
+/* Centro superior y Centro posterior */
+@keyframes dealCard5 {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.97); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate3d(0vw, -36vh, 150px) rotate(-5deg) scale(1.15); opacity: 0; }
+}
+@keyframes dealCard4 {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.97); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate3d(0vw, 36vh, 100px) rotate(5deg) scale(0.9); opacity: 0; }
+}
+
+/* Derecha (3 cartas) */
 @keyframes dealCard3 {
   0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.97); opacity: 0; }
-  15% { opacity: 1; transform: translate3d(20px, -10px, 50px) rotate(5deg) scale(1); }
-  60% { transform: translate3d(16vw, -8vh, 100px) rotate(22deg) scale(1.08); opacity: 1; }
-  100% { transform: translate3d(26vw, -12vh, 130px) rotate(32deg) scale(1.12); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate3d(26vw, -22vh, 120px) rotate(18deg) scale(1.08); opacity: 0; }
 }
-
-@keyframes dealCard4 {
+@keyframes dealCard2 {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.96); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate3d(38vw, 15vh, 130px) rotate(30deg) scale(1.1); opacity: 0; }
+}
+@keyframes dealCard1 {
   0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.95); opacity: 0; }
-  15% { opacity: 1; transform: translate3d(40px, -20px, 40px) rotate(10deg) scale(1); }
-  60% { transform: translate3d(32vw, -15vh, 90px) rotate(45deg) scale(1.1); opacity: 1; }
-  100% { transform: translate3d(52vw, -25vh, 120px) rotate(65deg) scale(1.15); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate3d(48vw, -12vh, 140px) rotate(45deg) scale(1.12); opacity: 0; }
 }
 
-/* Animación de apertura de la baraja más pausada y fluida (1.5s) */
+/* Animación de apertura de la baraja: rápida y fluida (0.85s) */
 .galeria-card-pro.is-opening {
-  animation: centerCardOut 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: centerCardOut 0.85s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
 }
 
 @keyframes centerCardOut {
-  0% { transform: scale(1.05); opacity: 1; }
-  75% { transform: scale(1.2); opacity: 1; }
-  100% { transform: scale(1.4); opacity: 0; }
+  0% { transform: scale(1.02); opacity: 1; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1.3); opacity: 0; }
 }
 
-/* Animación de reparto fluido carta por carta con mayor duración (1.5s) */
-.galeria-card-pro.is-opening .card-back-1 {
-  animation: dealCard1 1.5s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
-  z-index: 100001;
-}
-.galeria-card-pro.is-opening .card-back-2 {
-  animation: dealCard2 1.5s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards;
-  z-index: 100002;
-}
-.galeria-card-pro.is-opening .card-back-3 {
-  animation: dealCard3 1.5s cubic-bezier(0.16, 1, 0.3, 1) 0.41s forwards;
-  z-index: 100003;
-}
-.galeria-card-pro.is-opening .card-back-4 {
-  animation: dealCard4 1.5s cubic-bezier(0.16, 1, 0.3, 1) 0.54s forwards;
-  z-index: 100004;
-}
+/* Asignación de animaciones para las 8 cartas */
+.galeria-card-pro.is-opening .card-back-1 { animation: dealCard1 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.05) 0.04s forwards; z-index: 100001; }
+.galeria-card-pro.is-opening .card-back-2 { animation: dealCard2 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.05) 0.06s forwards; z-index: 100002; }
+.galeria-card-pro.is-opening .card-back-3 { animation: dealCard3 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.05) 0.08s forwards; z-index: 100003; }
+.galeria-card-pro.is-opening .card-back-4 { animation: dealCard4 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.05) 0.10s forwards; z-index: 100000; }
+.galeria-card-pro.is-opening .card-back-5 { animation: dealCard5 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.05) 0.12s forwards; z-index: 100005; }
+.galeria-card-pro.is-opening .card-back-6 { animation: dealCard6 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.05) 0.14s forwards; z-index: 100006; }
+.galeria-card-pro.is-opening .card-back-7 { animation: dealCard7 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.05) 0.16s forwards; z-index: 100007; }
+.galeria-card-pro.is-opening .card-back-8 { animation: dealCard8 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.05) 0.18s forwards; z-index: 100008; }
 
 .galeria-card-pro h3{margin-bottom:6px;color:var(--txt);font-family:var(--disp);font-size:16px;font-weight:800;letter-spacing:.1em}
 .galeria-card-pro p{color:#0284c7;font-size:12px;font-weight:700;text-transform:uppercase}

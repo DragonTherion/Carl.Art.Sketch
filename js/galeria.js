@@ -240,11 +240,11 @@ function render() {
               T.galeriaActiva = gName;
               document.body.classList.remove('gallery-animating');
               render();
-            }, 1600); // 1.6s para dar tiempo a que termine con gracia la animación de 1.5s
+            }, 900); // 900ms para acoplarse perfectamente a la nueva animación rápida de 0.85s
           }
         },
           coverImg ? h('div', { class: 'galeria-card-cover casino-deck' },
-            ...obrasDeGaleria.filter(w => w !== portada).slice(0, 4).map((w, idx) => 
+            ...obrasDeGaleria.filter(w => w !== portada).slice(0, 8).map((w, idx) => 
               h('div', { class: `deck-card card-back-${idx + 1}` }, h('img', { src: w.img }))
             ),
             h('div', { class: 'galeria-card-cover-img' }, h('img', { src: coverImg }))
@@ -295,11 +295,32 @@ function render() {
       }, label))
     )
   ) : null;
+  // Mini-íconos de todas las galerías: saltar de una galería a otra sin volver al menú
+  const galeriasNombres = ['GALERÍA I', 'GALERÍA II', 'GALERÍA III', 'GALERÍA IV', 'GALERÍA V', 'GALERÍA VI', 'GALERÍA VII', 'GALERÍA VIII', 'GALERÍA IX'];
+  const galleryIcons = h('nav', { class: 'gallery-toolbar-icons', 'aria-label': 'Ir a otra galería' },
+    ...galeriasNombres.map(gName => {
+      const obrasDeGal = DB.works.filter(w => (w.gallery || 'GALERÍA I').toUpperCase() === gName);
+      const portada = obrasDeGal.find(w => w.galleryCover) || obrasDeGal[0];
+      const numeral = gName.replace('GALERÍA ', '');
+      const tooltipText = gName + ' (' + obrasDeGal.length + (obrasDeGal.length === 1 ? ' OBRA' : ' OBRAS') + ')';
+      return h('button', {
+        type: 'button',
+        class: 'gallery-icon' + (gName === gallery ? ' active' : '') + (portada ? '' : ' empty'),
+        'data-tooltip': tooltipText,
+        'aria-label': 'Ir a ' + gName,
+        ...(gName === gallery ? { 'aria-current': 'true' } : {}),
+        onclick: () => { if (gName !== gallery) { T.galeriaActiva = gName; render(); } }
+      }, h('span', { class: 'gallery-icon-num', 'aria-hidden': 'true' }, numeral), portada ? mkImg(portada.img) : null);
+    })
+  );
   const backBar = h('div', { class: 'gallery-toolbar' },
     h('div', { class: 'gallery-toolbar-actions' }, backButton, sortMenu),
-    h('h3', { class: 'gallery-toolbar-title' }, T.galeriaActiva + ' (' + obrasDeGaleria.length + ' OBRAS)')
+    h('div', { class: 'gallery-toolbar-right' },
+      h('h3', { class: 'gallery-toolbar-title' }, T.galeriaActiva + ' (' + obrasDeGaleria.length + ' OBRAS)'),
+      galleryIcons
+    )
   );
-
+  
   grid.append(backBar);
 
   if (!obrasDeGaleria.length) {
