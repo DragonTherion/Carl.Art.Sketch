@@ -27,10 +27,42 @@ function frame(now) {
   if (orn) orn.style.translate = `${(-S.x * 4).toFixed(2)}px ${(-S.y * 3 + sc * .14).toFixed(2)}px`;
 
   /* tarjetas: profundidad propia; reaccionan al cursor y se retrasan un poco respecto al scroll */
-  if (grid) { const items = [...grid.children], vh = innerHeight, rs = items.map(el => el.getBoundingClientRect()), lag = scrollY - S.sc;
-    items.forEach((el, i) => { const d = el._d || (el._d = .02 + ((i * 37) % 7) / 7 * .05), pdy = el._dy || 0;
-      const cy = rs[i].top - pdy + rs[i].height / 2 - vh / 2, dy = clamp(lag * d * 8, -26, 26) + clamp(-cy * d * .3, -12, 12);
-      el._dy = dy; el.style.translate = `${(-S.x * d * 140).toFixed(2)}px ${(dy - S.y * d * 90).toFixed(2)}px`; }); }
+  if (grid) {
+    const items = [...grid.children], vh = innerHeight, lag = scrollY - S.sc;
+    // Umbrales para desvanecimiento (px desde los bordes)
+    const fadeLimitTop = 160, fadeLimitBot = 160;
+
+    items.forEach((el) => {
+      if (!el.classList.contains('work')) {
+        el.style.opacity = ''; el.style.translate = ''; return;
+      }
+      const r = el.getBoundingClientRect();
+      const d = el._d || (el._d = .02 + ((Math.random() * 1000 | 0) % 7) / 7 * .05);
+      const pdy = el._dy || 0;
+      const cy = r.top - pdy + r.height / 2 - vh / 2;
+      const dy = clamp(lag * d * 8, -26, 26) + clamp(-cy * d * .3, -12, 12);
+      el._dy = dy;
+      
+      // Parallax de movimiento
+      el.style.translate = `${(-S.x * d * 140).toFixed(2)}px ${(dy - S.y * d * 90).toFixed(2)}px`;
+
+      // Efecto de desvanecimiento Parallax (Fade Out Arriba / Fade In Abajo)
+      let op = 1, sca = 1;
+      if (r.top < fadeLimitTop) {
+        // Desvanecimiento superior: de fadeLimitTop (1.0) a -r.height (0.0)
+        op = clamp((r.top + r.height * 0.4) / (fadeLimitTop + r.height * 0.4), 0, 1);
+        sca = .96 + op * .04;
+      } else if (r.bottom > vh - fadeLimitBot) {
+        // Desvanecimiento inferior: de vh - fadeLimitBot (1.0) a vh + r.height (0.0)
+        op = clamp((vh - r.top) / fadeLimitBot, 0, 1);
+        sca = .96 + op * .04;
+      }
+      
+      el.style.opacity = op.toFixed(3);
+      if (sca < 1) el.style.transform = `scale(${sca.toFixed(3)})`;
+      else el.style.transform = '';
+    });
+  }
 
   if (Math.abs(S.tx - S.x) < .001 && Math.abs(S.ty - S.y) < .001 && Math.abs(S.ts - S.sc) < .1) { S.run = false; return; }
   requestAnimationFrame(frame);
