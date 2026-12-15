@@ -243,8 +243,14 @@ body.gallery-animating::after {
 .galeria-card-pro h3{margin-bottom:6px;color:var(--txt);font-family:var(--disp);font-size:16px;font-weight:800;letter-spacing:.1em}
 .galeria-card-pro p{color:#0284c7;font-size:12px;font-weight:700;text-transform:uppercase}
 :root[data-theme=dark] .galeria-card-pro p{color:#7dd3fc}
-.work{display:flex;flex-direction:column;align-items:center;animation:rise .8s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(min(var(--i,0),14)*70ms)}
-@keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+/* Tarjetas con transición suave para scroll parallax */
+.work {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
 .cap{margin-top:16px;text-align:center;width:100%}
 .cap h3{font-family:var(--disp);font-weight:700;font-size:13px;letter-spacing:.12em;color:var(--acc2);text-transform:uppercase;line-height:1.35}
 .cap .meta{margin-top:5px;font-family:var(--disp);font-size:9.5px;letter-spacing:.18em;color:var(--acc)}
