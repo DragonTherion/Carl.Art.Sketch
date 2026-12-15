@@ -44,18 +44,21 @@ function frame(now) {
       
       el.style.translate = `${(-S.x * d * 140).toFixed(2)}px ${(dy - S.y * d * 90).toFixed(2)}px`;
 
-      let op = 1, sca = 1;
+      let op = 1, sca = 1, translateY = 0;
       if (r.top < fadeLimitTop) {
         op = clamp((r.top + r.height * 0.3) / (fadeLimitTop + r.height * 0.3), 0, 1);
         sca = .92 + op * .08;
+        translateY = (1 - op) * -30;
       } else if (r.bottom > vh - fadeLimitBot) {
-        op = clamp((vh - r.top) / fadeLimitBot, 0, 1);
-        sca = .92 + op * .08;
+        // Ajustado para que las cartas de abajo vayan apareciendo y escalando gradualmente al entrar
+        const distanceIntoView = (vh - r.top);
+        op = clamp(distanceIntoView / fadeLimitBot, 0, 1);
+        sca = .88 + op * .12;
+        translateY = (1 - op) * 45; // Empiezan más abajo y ascienden suavemente al aparecer
       }
       
       el.style.opacity = op.toFixed(3);
-      if (sca < 1) el.style.transform = `scale(${sca.toFixed(3)}) translateY(${((1 - op) * -30).toFixed(1)}px)`;
-      else el.style.transform = '';
+      el.style.transform = `scale(${sca.toFixed(3)}) translateY(${translateY.toFixed(1)}px)`;
     });
   } else if (grid) {
     // Fuera de galería activa (en la vista de cubiertas de galería), limpiar estilos de parallax
