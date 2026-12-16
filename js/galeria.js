@@ -233,12 +233,20 @@ function render() {
             const placeholder = document.createComment('card-placeholder');
             card.parentNode.insertBefore(placeholder, card);
             document.body.appendChild(card);
+            // Efecto fade out del app contenedor
+            const appEl = document.getElementById('app');
+            if (appEl) {
+              appEl.style.transition = 'opacity 0.4s ease';
+              appEl.style.opacity = '0';
+            }
+
             card.classList.add('is-opening');
             document.body.classList.add('gallery-animating');
 
             setTimeout(() => {
               T.galeriaActiva = gName;
               document.body.classList.remove('gallery-animating');
+              if (appEl) appEl.style.opacity = '1';
               render();
             }, 900); // 900ms para acoplarse perfectamente a la nueva animación rápida de 0.85s
           }
@@ -270,10 +278,20 @@ function render() {
   );
 
   // Botón para regresar al menú de Galerías
+  const fadeRender = (newActive) => {
+    grid.style.transition = 'opacity 0.35s ease';
+    grid.style.opacity = '0';
+    setTimeout(() => {
+      T.galeriaActiva = newActive;
+      render();
+      grid.style.opacity = '1';
+    }, 350);
+  };
+
   const backButton = h('button', {
     type: 'button',
     class: 'btn gallery-back-button',
-    onclick: () => { T.galeriaActiva = null; render(); }
+    onclick: () => fadeRender(null)
   }, '← VOLVER A GALERÍAS');
   const sortMenu = T.admin ? h('details', { class: 'gallery-sort-wrap' },
     h('summary', {
@@ -309,7 +327,7 @@ function render() {
         'data-tooltip': tooltipText,
         'aria-label': 'Ir a ' + gName,
         ...(gName === gallery ? { 'aria-current': 'true' } : {}),
-        onclick: () => { if (gName !== gallery) { T.galeriaActiva = gName; render(); } }
+        onclick: () => { if (gName !== gallery) fadeRender(gName); }
       }, h('span', { class: 'gallery-icon-num', 'aria-hidden': 'true' }, numeral), portada ? mkImg(portada.img) : null);
     })
   );
