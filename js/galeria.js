@@ -6,10 +6,21 @@ const act = new Map(); let gridRAF = 0, gprev = 0;
 const pendingGalleryOrders = new Map();
 const frameWorks = new WeakMap(), frameChecked = new WeakSet();
 const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+
+// Cleanup function for memory management
+window.cleanupGalleryAnimations = () => {
+  if (gridRAF) {
+    cancelAnimationFrame(gridRAF);
+    gridRAF = 0;
+  }
+  act.clear();
+};
 function applyArtworkFrame(card) {
   if (frameChecked.has(card)) return;
   frameChecked.add(card);
-  T.detectarMarcoObra(frameWorks.get(card)).then(frame => { if (frame) card.classList.add(frame + '-frame'); });
+  T.detectarMarcoObra(frameWorks.get(card))
+    .then(frame => { if (frame) card.classList.add(frame + '-frame'); })
+    .catch(err => console.error('Error al detectar marco para la obra:', err));
 }
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
   e.target.classList.toggle('vis', e.isIntersecting);

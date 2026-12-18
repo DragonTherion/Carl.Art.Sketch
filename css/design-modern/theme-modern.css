@@ -1,0 +1,199 @@
+/* ===== Tema Moderno: Variables y System ===== */
+
+/* Sistema de colores moderno con gradientes */
+:root {
+  /* Colores principales */
+  --primary-start: #6366f1;
+  --primary-end: #8b5cf6;
+  --secondary: #06b6d4;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --error: #ef4444;
+  
+  /* Gradientes */
+  --gradient-primary: linear-gradient(135deg, var(--primary-start), var(--primary-end));
+  --gradient-secondary: linear-gradient(135deg, var(--secondary), #0eaned4);
+  
+  /* Sombras modernas */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.15);
+  --shadow-2xl: 0 25px 50px rgba(0, 0, 0, 0.2);
+  
+  /* Bordes */
+  --border-sm: 1px solid rgba(255, 255, 255, 0.1);
+  --border-md: 1px solid rgba(255, 255, 255, 0.15);
+  --border-lg: 1px solid rgba(255, 255, 255, 0.2);
+  
+  /* Backdrops */
+  --backdrop-xs: blur(4px);
+  --backdrop-sm: blur(6px);
+  --backdrop-md: blur(8px);
+  --backdrop-lg: blur(12px);
+/* Tema claro (default) */
+[data-theme="light"] {
+  --surface-50: #fafafa;
+  --surface-100: #f5f5f5;
+  --surface-200: #e5e5e5;
+  --surface-300: #d4d4d4;
+  --surface-400: #a3a3a3;
+  --surface-500: #525252;
+  
+  --card-bg: #ffffff;
+  --card-border: rgba(0, 0, 0, 0.1);
+  --accent: var(--gradient-primary);
+  
+  --text-primary: #1f2937;
+  --text-secondary: #6b7280;
+  --text-muted: #9ca3af;
+  
+  --shadow: var(--shadow-xl);
+}
+
+/* Tema oscuro */
+[data-theme="dark"] {
+  --surface-50: #18181b;
+  --surface-100: #27272a;
+  --surface-200: #3f3f45;
+  --surface-300: #525258;
+  --surface-400: #7c7c85;
+  --surface-500: #a3a3aa;
+  
+  --card-bg: rgba(25, 25, 28, 0.8);
+  --card-border: rgba(255, 255, 255, 0.08);
+  --accent: var(--gradient-primary);
+  
+  --text-primary: #f5f5f5;
+  --text-secondary: #a3a3aa;
+  --text-muted: #7c7c85;
+  
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+/* ===== Tipografía Moderna ===== */
+:root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+}
+
+/* ===== Botones Modernos ===== */
+.btn-modern {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+  text-align: center;
+  outline: none;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-modern:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.btn-modern.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: var(--shadow-md);
+}
+
+.btn-modern.primary:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.btn-modern.secondary {
+  background: var(--card-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-modern.secondary:hover {
+  background: var(--surface-100);
+  box-shadow: var(--shadow-md);
+}
+
+.btn-modern.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ===== Grid Responsivo ===== */
+.grid-responsive {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: clamp(20px, 4vw, 32px);
+}
+
+.grid-responsive--compact {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.grid-responsive--dense {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+/* ===== Animaciones Suaves ===== */
+.fade-in-up {
+  animation: fadeinup 0.6s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+@keyframes fadeinup {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.scale-in {
+  animation: scalein 0.5s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+@keyframes scalein {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ===== Transiciones Suaves ===== */
+.transition-smooth {
+  transition: all 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.transition-fast {
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.transition-slow {
+  transition: all 0.5s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+}

@@ -5,10 +5,98 @@ const { Pool } = require('pg');
 const bcrypt = require('bcrypt');
 const fs = require('fs');
 const path = require('path');
+const helmet = require('helmet');
+const winston = require('winston');
+
+// === LOGGING ESTRUCTURADO ===
+const logger = winston.createLogger({
+  level: process.env.LOG_LEVEL || 'info',
+  format: winston.format.combine(
+    winston.format.timestamp(),
+    winston.format.errors({ stack: true }),
+    winston.format.json()
+  ),
+  transports: [
+    new winston.transports.Console({
+      format: winston.format.combine(
+        winston.format.colorize(),
+        winston.format.simple()
+      )
+    })
+  ]
+});
 
 const app = express();
-app.use(cors());
-app.use(express.json({ limit: '60mb' }));
+
+// === SEGURIDAD CRÍTICA ===
+// 1. Helmet para headers de seguridad
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+      imgSrc: ["'self'", "https:", "data:", "blob:"],
+      connectSrc: ["'self'", "http://localhost:3001", "https:"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"]
+    }
+  },
+  referrerPolicy: { policy: 'no-referrer' },
+  hsts: {
+    maxAge: 31536000,
+    includeSubDomains: true,
+    preload: true
+  }
+}));
+
+// 2. CORS con restricción de orígenes
+const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS 
+  ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim())
+  : ['http://localhost:3002', 'http://localhost:3001'];
+app.use(cors({
+  origin: function (origin, callback) {
+    if (!origin || ALLOWED_ORIGINS.includes(origin) || ALLOWED_ORIGINS.some(o => origin?.endsWith(o.replace('http://', '').replace('https://', '')))) {
+      callback(null, true);
+    } else {
+      console.warn('CORS bloqueado para origen:', origin);
+      callback(new Error('Origen no permitido por CORS'));
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
+
+// 3. Body parser con límite razonable (10mb, no 100mb)
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// 4. Logging de requests estructurado
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    logger.info({
+      level: 'request',
+      method: req.method,
+      url: req.url,
+      statusCode: res.statusCode,
+      durationMs: duration,
+      userAgent: req.get('User-Agent') || '',
+      origin: req.get('Origin') || ''
+    });
+  });
+  next();
+});
+
+// Serve test-export.html via route
+app.get('/test-export', (req, res) => {
+  res.sendFile(path.join(__dirname, 'test-export.html'));
+});
+
 app.use(express.static(path.join(__dirname, '.'), {
   setHeaders(res, fp) {
     /* evitar caché de obras.json para que el público vea siempre lo último */
@@ -185,12 +273,94 @@ app.get('/api/gallery', async (req,res) => {
       galleryOrdering: site.gallery_ordering || {},
       works
     });
-  } catch (err) { console.error(err); res.status(500).json({ error: 'Error interno del servidor' }); }
+  } catch (err) { 
+    console.error('Error en /api/gallery (PostgreSQL): ', err.message);
+    try {
+      const obrasPath = path.join(__dirname, 'data', 'obras.json');
+      if (fs.existsSync(obrasPath)) {
+        const data = JSON.parse(fs.readFileSync(obrasPath, 'utf8'));
+        return res.json({
+          updated: data.updated || Date.now(),
+          site: data.site || { title: 'CARL ART SKETCHES', sub: '', copy: '' },
+          galleryOrdering: data.galleryOrdering || {},
+          works: Array.isArray(data.works) ? data.works : []
+        });
+      }
+    } catch (fallbackErr) {
+      console.error('Error en fallback local obras.json:', fallbackErr.message);
+    }
+    res.status(500).json({ error: 'Error interno del servidor al consultar la galería' });
+  }
 });
 
+/* Middleware para validar datos de obras */
+function validateWork(w) {
+  if (!w || typeof w !== 'object') return false;
+  // Validar ID (string, max 40 chars)
+  if (w.id && (typeof w.id !== 'string' || w.id.length > 40)) return false;
+  // Validar campos de texto
+  if (w.title && (typeof w.title !== 'string' || w.title.length > 200)) return false;
+  if (w.desc && (typeof w.desc !== 'string' || w.desc.length > 2000)) return false;
+  if (w.img && (typeof w.img !== 'string' || w.img.length > 10000)) return false; // URL límite
+  if (w.year && typeof w.year !== 'string') return false;
+  if (w.paper && typeof w.paper !== 'string') return false;
+  if (w.cats && (!Array.isArray(w.cats) && typeof w.cats !== 'string')) return false;
+  if (w.techs && (!Array.isArray(w.techs) && typeof w.techs !== 'string')) return false;
+  if (w.palette && (!Array.isArray(w.palette) && typeof w.palette !== 'string')) return false;
+  if (w.holoEffect && typeof w.holoEffect !== 'string') return false;
+  if (w.framePattern && typeof w.framePattern !== 'string') return false;
+  if (w.gallery && typeof w.gallery !== 'string') return false;
+  if (w.galleryCover !== undefined && typeof w.galleryCover !== 'boolean') return false;
+  if (w.premium !== undefined && typeof w.premium !== 'boolean') return false;
+  return true;
+}
+
 app.post('/api/gallery', async (req,res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object') {
+    return res.status(400).json({ error: 'Estructura de datos inválida' });
+  }
+  
+  // === VALIDACIÓN DE SEGURIDAD ===
+  const { site, works, galleryOrdering } = body || {};
+  
+  // Validar site
+  if (site && typeof site !== 'object') {
+    return res.status(400).json({ error: 'site debe ser un objeto' });
+  }
+  if (site?.title && String(site.title).length > 120) {
+    return res.status(400).json({ error: 'title debe tener máximo 120 caracteres' });
+  }
+  if (site?.sub && String(site.sub).length > 200) {
+    return res.status(400).json({ error: 'sub debe tener máximo 200 caracteres' });
+  }
+  if (site?.copy && String(site.copy).length > 200) {
+    return res.status(400).json({ error: 'copy debe tener máximo 200 caracteres' });
+  }
+  
+  // Validar works array
+  if (works && !Array.isArray(works)) {
+    return res.status(400).json({ error: 'works debe ser un arreglo' });
+  }
+  
+  // Validar galleryOrdering
+  if (galleryOrdering && (typeof galleryOrdering !== 'object' || Array.isArray(galleryOrdering))) {
+    return res.status(400).json({ error: 'galleryOrdering debe ser un objeto' });
+  }
+  
+  // Validar cada obra
+  if (Array.isArray(works)) {
+    if (works.length > 10000) {
+      return res.status(400).json({ error: 'Demasiadas obras (máximo 10000)' });
+    }
+    for (const w of works) {
+      if (!validateWork(w)) {
+        return res.status(400).json({ error: 'Formato de obra inválido' });
+      }
+    }
+  }
+  
   try {
-    const { site, works, galleryOrdering } = req.body || {};
     const now = Date.now();
     const orderingJson = galleryOrdering && typeof galleryOrdering === 'object' && !Array.isArray(galleryOrdering)
       ? JSON.stringify(galleryOrdering)
@@ -321,13 +491,17 @@ app.post('/api/auth/verify', async (req,res) => {
     }
 
     // Mécanismo original: bcrypt
-    if (typeof password !== 'string' || password.length !== 6) {
-      return res.status(400).json({ ok: false, error: 'La contraseña debe tener exactamente 6 caracteres.' });
+// Mécanisme original: bcrypt (ahora con requisitos de seguridad reforzados)
+    const MIN_PASSWORD_LENGTH = 12;
+    const BCRYPT_COST = 12;
+    
+    if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ ok: false, error: 'La contraseña debe tener al menos 12 caracteres.' });
     }
     const { rows } = await pool.query('SELECT * FROM admin_auth LIMIT 1');
     if (!rows.length) {
       /* primera vez: se crea la cuenta de administrador */
-      const hash = await bcrypt.hash(password, 10);
+      const hash = await bcrypt.hash(password, 12);
       await pool.query('INSERT INTO admin_auth (algorithm, password_hash) VALUES ($1,$2)', ['bcrypt', hash]);
       clearAuthFailures(req);
       return res.json({ ok: true, created: true });
@@ -347,8 +521,8 @@ app.post('/api/auth/password', async (req,res) => {
     if (typeof currentPassword !== 'string' || !currentPassword.length) {
       return res.status(400).json({ ok: false, error: 'Introduce la contraseña actual.' });
     }
-    if (typeof password !== 'string' || password.length !== 6) {
-      return res.status(400).json({ ok: false, error: 'La nueva contraseña debe tener exactamente 6 caracteres.' });
+    if (typeof password !== 'string' || password.length < 12) {
+      return res.status(400).json({ ok: false, error: 'La nueva contraseña debe tener al menos 12 caracteres.' });
     }
     if (password !== confirmPassword) {
       return res.status(400).json({ ok: false, error: 'Las contraseñas nuevas no coinciden.' });
@@ -361,7 +535,7 @@ app.post('/api/auth/password', async (req,res) => {
       recordAuthFailure(req);
       return res.status(401).json({ ok: false, error: 'La contraseña actual es incorrecta.' });
     }
-    const hash = await bcrypt.hash(password, 10);
+    const hash = await bcrypt.hash(password, 12);
     const updated = await pool.query(
       'UPDATE admin_auth SET algorithm = $1, password_hash = $2, salt = NULL, it = NULL WHERE id = $3',
       ['bcrypt', hash, rows[0].id]
@@ -375,7 +549,7 @@ app.post('/api/auth/password', async (req,res) => {
 });
 
 
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3002;
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Carl Art Sketches · servidor online en el puerto ${PORT}`);
 });

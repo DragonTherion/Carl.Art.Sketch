@@ -1,15 +1,13 @@
-version: "3.8"
-
 services:
-  carl-art-sketches:
+  carl-art:
     build: .
-    container_name: carl-art-sketch
+    container_name: carl-art-sketches
     ports:
       - "3002:3002"
     environment:
-      - PORT=3002
-      - DATABASE_URL=${DATABASE_URL}
-    volumes:
-      - .:/usr/src/app
-      - /usr/src/app/node_modules
+      PORT: "3002"
+      DATABASE_URL: ${DATABASE_URL:-}
+      FREELLMAPI_URL: http://host.docker.internal:3001
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     restart: unless-stopped

@@ -6,11 +6,22 @@ T.par = T.par || { x: 0, y: 0, sy: 0 };
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 const { $, clamp } = T, hero = $('.hero'), mark = $('#heroMark'), title = $('#siteTitle'), sub = $('#siteSub'), orn = $('.orn'), grid = $('#grid');
 const S = { tx: 0, ty: 0, x: 0, y: 0, ts: scrollY, sc: scrollY, run: false, prev: 0 };
-function kick() { if (!S.run) { S.run = true; S.prev = performance.now(); requestAnimationFrame(frame); } }
+let parRAF = 0;
+
+function kick() { if (!S.run) { S.run = true; S.prev = performance.now(); parRAF = requestAnimationFrame(frame); } }
 addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; S.tx = (e.clientX / innerWidth - .5) * 2; S.ty = (e.clientY / innerHeight - .5) * 2; kick(); }, { passive: true });
 document.documentElement.addEventListener('mouseleave', () => { S.tx = 0; S.ty = 0; kick(); });
 addEventListener('scroll', e => { S.ts = scrollY; kick(); e.preventDefault(); }, { passive: false }); addEventListener('resize', kick);
 if (grid && 'MutationObserver' in window) new MutationObserver(kick).observe(grid, { childList: true });
+
+// Cleanup function for memory management
+window.cleanupParallax = () => {
+  S.run = false;
+  if (parRAF) {
+    cancelAnimationFrame(parRAF);
+    parRAF = 0;
+  }
+};
 
 function frame(now) {
   const dt = Math.min(.05, (now - S.prev) / 1000 || .016); S.prev = now;

@@ -124,16 +124,22 @@ const slug = s => String(s || 'carta').normalize('NFD').replace(/[̀-ͯ]/g, '').
 
 /* w: obra (puede ser un borrador del editor). Descarga «<título>-FRENTE.png» y «<título>-ATRAS.png». */
 T.exportarCarta = async function (w) {
-  if (document.fonts && document.fonts.ready) await document.fonts.ready;
-  const r = T.safeUrl(w.img) ? await T.infoImg(w) : { dim: '', bytes: 0 };
-  const info = { file: T.fileOf(w), num: T.numOf(w), dim: T.fmtDim(w.dim || r.dim), kb: w.kb ? T.fmtKb(w.kb * 1024) : T.fmtKb(r.bytes), copy: T.copyOf(w) };
-  const artPalette = T.safeUrl(w.img) ? await T.extraerPaleta(w.img) : null;
-  const frameColor = await T.detectarMarcoObra(w, artPalette);
-  const full = Object.assign({}, w, { frameColor });
-  if (!(full.palette && full.palette.length)) full.palette = artPalette || [];
-  const base = slug(w.title);
-  const f = await toBlob(await frente(full)); save(f, base + '-FRENTE.png');
-  await new Promise(r => setTimeout(r, 450));
-  const a = await toBlob(await atras(full, info)); save(a, base + '-ATRAS.png');
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const r = T.safeUrl(w.img) ? await T.infoImg(w) : { dim: '', bytes: 0 };
+    const info = { file: T.fileOf(w), num: T.numOf(w), dim: T.fmtDim(w.dim || r.dim), kb: w.kb ? T.fmtKb(w.kb * 1024) : T.fmtKb(r.bytes), copy: T.copyOf(w) };
+    const artPalette = T.safeUrl(w.img) ? await T.extraerPaleta(w.img) : null;
+    const frameColor = await T.detectarMarcoObra(w, artPalette);
+    const full = Object.assign({}, w, { frameColor });
+    if (!(full.palette && full.palette.length)) full.palette = artPalette || [];
+    const base = slug(w.title);
+    const f = await toBlob(await frente(full)); save(f, base + '-FRENTE.png');
+    await new Promise(r => setTimeout(r, 450));
+    const a = await toBlob(await atras(full, info)); save(a, base + '-ATRAS.png');
+  } catch (err) {
+    console.error('Error al exportar la carta:', err);
+    if (T.toast) T.toast('No se pudo exportar la carta. Revisa la consola para más detalles.');
+    else alert('Error al exportar la carta.');
+  }
 };
 })(window.TCG);

@@ -80,7 +80,12 @@ function classifyFrame(palette, metadata) {
 T.detectarMarco = function (src, metadata = []) {
   const u = T.safeUrl(src); if (!u) return Promise.resolve(classifyFrame(null, metadata));
   if (!paletteCache.has(u)) paletteCache.set(u, T.extraerPaleta(u));
-  return paletteCache.get(u).then(palette => classifyFrame(palette, metadata));
+  return paletteCache.get(u)
+    .then(palette => classifyFrame(palette, metadata))
+    .catch(err => {
+      console.error('Error al detectar marco:', err);
+      return classifyFrame(null, metadata);
+    });
 };
 
 T.detectarMarcoObra = function (work) {

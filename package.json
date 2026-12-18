@@ -4,14 +4,20 @@
   "description": "Galería TCG con Base de Datos Online PostgreSQL y soporte para más de 500 obras",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node -v",
+    "rotate-credentials": "node rotate-credentials.js --all",
+    "rotate-dry-run": "node rotate-credentials.js --all --dry-run",
+    "dev": "node server.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "helmet": "^7.1.0",
     "node-fetch": "^3.3.2",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "winston": "^3.17.0"
   }
 }

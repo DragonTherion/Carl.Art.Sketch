@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Test Exportación de Carta - Carl Art Sketches</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 1rem; line-height: 1.6; }
+  .btn { display: inline-block; padding: 0.75rem 1.5rem; background: #4a4a50; color: white; border: none; border-radius: 4px; cursor: pointer; margin: 0.5rem; font-size: 1rem; }
+  .btn:hover { background: #3a3a40; }
+  .btn:disabled { background: #999; cursor: not-allowed; }
+  .log { background: #1e1e1e; color: #d4d4d4; padding: 1rem; border-radius: 4px; font-family: monospace; font-size: 0.875rem; max-height: 400px; overflow: auto; white-space: pre-wrap; }
+  .log .error { color: #f48771; }
+  .log .success { color: #89d185; }
+  .log .info { color: #7dcfff; }
+  .card-preview { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; background: #fafafa; }
+  .card-preview img { max-width: 100%; height: auto; border-radius: 4px; }
+  select { padding: 0.5rem; font-size: 1rem; margin: 0.5rem; }
+</style>
+</head>
+<body>
+<h1>Test Exportación de Carta</h1>
+<p>Esta página carga la galería y permite probar <code>T.exportarCarta(obra)</code> desde la consola.</p>
+
+<div class="card-preview">
+  <label>Seleccionar obra a exportar:
+    <select id="workSelect"><option value="">Cargando galería...</option></select>
+  </label>
+</div>
+
+<button class="btn" id="btnExport" disabled onclick="runExport()">Exportar Carta (Frente + Atrás)</button>
+<button class="btn" id="btnExportFront" disabled onclick="runExportFront()">Solo Frente</button>
+<button class="btn" id="btnExportBack" disabled onclick="runExportBack()">Solo Atrás</button>
+<button class="btn" onclick="clearLog()">Limpiar Log</button>
+
+<h3>Log de consola:</h3>
+<div class="log" id="log"></div>
+
+<script>
+// Interceptar console para mostrar en la página
+const originalLog = console.log;
+const originalError = console.error;
+const originalWarn = console.warn;
+
+function addToLog(msg, type) {
+  const log = document.getElementById('log');
+  const line = document.createElement('div');
+  line.className = type || 'info';
+  line.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+console.log = function() { originalLog.apply(console, arguments); addToLog(Array.from(arguments).join(' '), 'info'); };
+console.error = function() { originalError.apply(console, arguments); addToLog(Array.from(arguments).join(' '), 'error'); };
+console.warn = function() { originalWarn.apply(console, arguments); addToLog(Array.from(arguments).join(' '), 'warn'); };
+
+async function loadGallery() {
+  addToLog('Cargando galería desde /api/gallery...', 'info');
+  try {
+    const resp = await fetch('/api/gallery');
+    const data = await resp.json();
+    window.galleryData = data;
+    
+    const select = document.getElementById('workSelect');
+    select.innerHTML = '<option value="">-- Seleccionar obra --</option>';
+    
+    data.works.forEach(function(w) {
+      const opt = document.createElement('option');
+      opt.value = w.id;
+      opt.textContent = w.title + ' (' + (w.gallery || 'GALERÍA I') + ')';
+      select.appendChild(opt);
+    });
+    
+    addToLog('Galería cargada: ' + data.works.length + ' obras', 'success');
+    addToLog('Site: ' + data.site.title, 'info');
+  } catch (e) {
+    addToLog('Error cargando galería: ' + e.message, 'error');
+  }
+}
+
+document.getElementById('workSelect').addEventListener('change', function(e) {
+  var enabled = !!e.target.value;
+  document.getElementById('btnExport').disabled = !enabled;
+  document.getElementById('btnExportFront').disabled = !enabled;
+  document.getElementById('btnExportBack').disabled = !enabled;
+});
+
+async function runExport() {
+  var workId = document.getElementById('workSelect').value;
+  if (!workId) return;
+  
+  var work = window.galleryData.works.find(function(w) { return w.id === workId; });
+  if (!work) return addToLog('Obra no encontrada', 'error');
+  
+  addToLog('Iniciando exportación de: ' + work.title, 'info');
+  
+  try {
+    await waitForTCG();
+    addToLog('Llamando a T.exportarCarta(work)...', 'info');
+    await window.TCG.exportarCarta(work);
+    addToLog('Exportación completada - Revisa tus descargas', 'success');
+  } catch (e) {
+    addToLog('Error en exportación: ' + e.message, 'error');
+    console.error(e);
+  }
+}
+
+function waitForTCG() {
+  return new Promise(function(resolve) {
+    if (window.TCG && window.TCG.exportarCarta) {
+      resolve();
+    } else {
+      var check = setInterval(function() {
+        if (window.TCG && window.TCG.exportarCarta) {
+          clearInterval(check);
+          resolve();
+        }
+      }, 100);
+    }
+  });
+}
+
+function clearLog() {
+  document.getElementById('log').innerHTML = '';
+}
+
+loadGallery();
+
+addToLog('Instrucciones:', 'info');
+addToLog('1. Selecciona una obra del dropdown', 'info');
+addToLog('2. Pulsa "Exportar Carta" para generar FRENTE + ATRÁS', 'info');
+addToLog('3. Los archivos PNG se descargarán automáticamente', 'info');
+addToLog('4. Revisa la consola del navegador (F12) para más detalles', 'info');
+</script>
+
+<!-- Cargar la app completa -->
+<script src="js/tema-inicial.js"></script>
+<link rel="stylesheet" href="css/tema.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/carta.css">
+<link rel="stylesheet" href="css/holo-effects.css">
+<link rel="stylesheet" href="css/visor.css">
+<link rel="stylesheet" href="css/etiqueta.css">
+<link rel="stylesheet" href="css/insignia.css">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="css/filtro.css">
+<link rel="stylesheet" href="css/proteccion.css">
+<link rel="stylesheet" href="css/editor-pro.css">
+
+<script src="js/util.js" defer></script>
+<script src="js/hash.js" defer></script>
+<script src="js/datos.js" defer></script>
+<script src="js/efectos.js" defer></script>
+<script src="js/etiqueta.js" defer></script>
+<script src="js/paleta.js" defer></script>
+<script src="js/insignia.js" defer></script>
+<script src="js/info.js" defer></script>
+<script src="js/exportar.js" defer></script>
+<script src="js/titulo.js" defer></script>
+<script src="js/galeria.js" defer></script>
+<script src="js/filtro.js" defer></script>
+<script src="js/visor.js" defer></script>
+<script src="js/admin.js" defer></script>
+<script src="js/proteccion.js" defer></script>
+<script src="js/ambiente.js" defer></script>
+<script src="js/parallax.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>

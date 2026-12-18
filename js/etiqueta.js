@@ -50,8 +50,11 @@ function init(el, deco) {
     path.setAttribute('d', shape(w, hh, em));
     if (deco) { const i = Math.max(2, em * .3); st.setAttribute('d', shape(w - 2 * i, hh - 2 * i, em * .9)); st.setAttribute('transform', `translate(${i + .5} ${i + .5})`);
       const cx = w - .5 - em * .85, cy = hh / 2; ey.setAttribute('cx', cx); ey.setAttribute('cy', cy); ey.setAttribute('r', em * .27); ey2.setAttribute('cx', cx); ey2.setAttribute('cy', cy); ey2.setAttribute('r', em * .43); } };
-  if ('ResizeObserver' in window) new ResizeObserver(draw).observe(el); else requestAnimationFrame(draw);
-  requestAnimationFrame(draw);
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(draw).observe(el);
+  } else {
+    requestAnimationFrame(draw);
+  }
 }
 const check = () => { const i = h('i', { class: 'tg-ck' }); i.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.500l3.200 3.200L13 4.600"/></svg>'; return i; };
 

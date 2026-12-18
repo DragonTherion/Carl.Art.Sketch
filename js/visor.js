@@ -128,9 +128,11 @@ function openViewer(w, src) {
   /* clic fuera de la carta = volver a la galería */
   ov.addEventListener('click', e => { if (e.target.closest('.vstage,.vclose')) return; closeViewer(); });
 
-  let raf = 0, prev = performance.now(), fVis = true, alive = true;
+  let raf = 0, prev = 0, fVis = true, alive = true;
   const loop = now => {
-    if (!alive) return; const dt = Math.min(.05, Math.max(.001, (now - prev) / 1000)); prev = now; const t = now / 1000;
+    if (!alive) return;
+    if (prev === 0) prev = now;  // Inicializar prev con el primer timestamp
+    const dt = Math.min(.05, Math.max(.001, (now - prev) / 1000)); prev = now; const t = now / 1000;
     const useG = gyro.on && gyro.last > st.last, lastIn = Math.max(st.last, gyro.last);
     const ix = useG ? gyro.x : st.ix, iy = useG ? gyro.y : st.iy;
     const idle = smooth(clamp((now - lastIn - 2400) / 1800, 0, 1)), actv = 1 - idle;
@@ -157,7 +159,7 @@ function openViewer(w, src) {
     raf = requestAnimationFrame(loop);
   };
   front.style.visibility = 'visible'; back.style.visibility = 'hidden';
-  raf = requestAnimationFrame(t => { prev = t; loop(t); });
+  raf = requestAnimationFrame(loop);
   viewer = { ov, prem, wrap, stage, src, st, closing: false, stop() { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', size); viewerFlip = () => {}; } };
   /* apertura: la carta sale de su sitio en la galería hasta el centro */
   if (src && src.isConnected && wrap.animate && !reduce.matches) { const from = toSource(viewer);

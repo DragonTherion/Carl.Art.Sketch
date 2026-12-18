@@ -5,6 +5,7 @@ const { $, h, clamp, toast, modal, closeModals, safeUrl, nextTick, hex, unhex, h
 let bar = null;
 let backupMenu = null;
 let closeBackupMenuEvents = null;
+let cleanupPreviewTilt = null; // Cleanup para bindPreviewTilt
 const retiredTechniques = new Set(['GARABATEO', 'ESCALONADO']);
 const techniqueKey = name => String(name || '').trim().toUpperCase();
 const isRetiredTechnique = name => retiredTechniques.has(techniqueKey(name));
@@ -19,7 +20,16 @@ const uniqueTechniques = techniques => {
 };
 
 function enterAdmin() { T.admin = true; try { localStorage.setItem(T.SS, '1'); } catch(e){} buildBar(); T.render(); }
-function exitAdmin() { T.admin = false; try { localStorage.removeItem(T.SS); } catch(e){} closeBackupMenu(); if(bar) bar.remove(); bar = null; document.body.classList.remove('is-admin'); closeModals(); T.render(); }
+function exitAdmin() {
+  T.admin = false;
+  try { localStorage.removeItem(T.SS); } catch(e){}
+  closeBackupMenu();
+  if(bar) bar.remove(); bar = null;
+  document.body.classList.remove('is-admin');
+  closeModals();
+  if (cleanupPreviewTilt) { cleanupPreviewTilt(); cleanupPreviewTilt = null; }
+  T.render();
+}
 
 function makeAdminIcon(paths) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -101,6 +111,7 @@ function bindPreviewTilt(stage, card) {
     if (!hovering && Math.abs(x) < 0.004 && Math.abs(y) < 0.004 && Math.abs(vx) < 0.01 && Math.abs(vy) < 0.01) {
       card.style.transform = '';
       card.style.boxShadow = '';
+      cancelAnimationFrame(raf);
       raf = 0;
       return;
     }
@@ -135,6 +146,17 @@ function bindPreviewTilt(stage, card) {
   stage.addEventListener('pointerleave', leave);
   stage.addEventListener('pointercancel', leave);
   stage.addEventListener('pointerup', event => { if (event.pointerType === 'touch') leave(); });
+
+  // Retornar función de cleanup
+  return () => {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    stage.removeEventListener('pointermove', move);
+    stage.removeEventListener('pointerdown', move);
+    stage.removeEventListener('pointerleave', leave);
+    stage.removeEventListener('pointercancel', leave);
+    stage.removeEventListener('pointerup', event => { if (event.pointerType === 'touch') leave(); });
+  };
 }
 
 async function resetPassword() {
@@ -602,8 +624,8 @@ function editor(orig) {
       h('span', { class: 'back-preview-caption' }, 'REVERSO'),
       backPerspective
     );
-    bindPreviewTilt(backPerspective, backCardMock);
-    const backPreviewDetails = h('div', { class: 'imginfo-details back-preview-details' });
+    cleanupPreviewTilt = bindPreviewTilt(backPerspective, backCardMock);
+  const backPreviewDetails = h('div', { class: 'imginfo-details back-preview-details' });
     const holoEffectClasses = [...new Set(T.HOLO_EFFECTS.flatMap(effect => T.holoCardClasses(effect.value)))];
     const clearHoloPreview = card => {
       card.classList.remove('prem', 'holo-effect-active', ...holoEffectClasses);

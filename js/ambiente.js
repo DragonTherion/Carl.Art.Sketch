@@ -16,8 +16,9 @@ const { $, clamp, DPR } = T;
 })();
 
 /* ---- polvo / brasas ---- */
-(() => {
+(function() {
   const cv = $('#embers'), cx = cv.getContext('2d'); let W = 0, Hh = 0; const ps = [];
+  let alive = true;
   const mkSpr = c0 => { const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'), g = x.createRadialGradient(24, 24, 0, 24, 24, 24);
     g.addColorStop(0, `rgba(${c0},1)`); g.addColorStop(.14, `rgba(${c0},.9)`); g.addColorStop(.45, `rgba(${c0},.26)`); g.addColorStop(1, `rgba(${c0},0)`); x.fillStyle = g; x.fillRect(0, 0, 48, 48); return c; };
   const sprD = mkSpr('235,235,242'), sprL = mkSpr('70,70,80');
@@ -25,6 +26,7 @@ const { $, clamp, DPR } = T;
   const size = () => { W = cv.width = Math.round(innerWidth * DPR); Hh = cv.height = Math.round(innerHeight * DPR); ps.forEach(p => reset(p, true)); };
   for (let i = 0; i < 60; i++) ps.push({}); size(); addEventListener('resize', size); let prev = performance.now();
   const loop = now => {
+    if (!alive) return;
     const dt = Math.min(.05, (now - prev) / 1000); prev = now; const t = now / 1000;
     const par = T.par || { x: 0, y: 0, sy: 0 }; cx.clearRect(0, 0, W, Hh); const lt = document.documentElement.dataset.theme !== 'dark', spr = lt ? sprL : sprD; cx.globalCompositeOperation = lt ? 'source-over' : 'lighter';
     for (const p of ps) {
@@ -33,6 +35,11 @@ const { $, clamp, DPR } = T;
     }
     cx.globalAlpha = 1; requestAnimationFrame(loop);
   };
-  requestAnimationFrame(loop);
+  let raf = requestAnimationFrame(loop);
+  
+  // Cleanup function for memory management
+  window.cleanupEmbers = () => {
+    alive = false;
+  };
 })();
 })(window.TCG);

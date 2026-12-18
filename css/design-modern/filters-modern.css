@@ -1,0 +1,290 @@
+/* ===== Filtros Modernos ===== */
+
+/* Contenedor de filtros */
+.filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 16px 20px;
+  background: var(--panel1);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: 12px;
+  -webkit-backdrop-filter: 12px;
+}
+
+.filters-title {
+  font-family: var(--disp);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+  margin: 0 8px;
+  white-space: nowrap;
+}
+
+.filters-separator {
+  width: 1px;
+  height: 24px;
+  background: var(--line);
+  margin: 0 12px;
+  opacity: 0.5;
+}
+
+/* Botones de filtro */
+.filter-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  color: var(--txt);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: 10px;
+  -webkit-backdrop-filter: 10px;
+}
+
+.filter-btn:hover {
+  background: var(--acc);
+  color: #fff;
+  border-color: var(--acc);
+  transform: translateY(-1px);
+}
+
+.filter-btn.active {
+  background: var(--acc);
+  color: #fff;
+  border-color: var(--acc);
+  box-shadow: 0 4px 12px rgba(157, 78, 221, 0.25);
+}
+
+.filter-btn .count {
+  background: var(--acc);
+  color: #fff;
+  font-size: 11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+/* Dropdown de años */
+.year-dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.year-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  color: var(--txt);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: 10px;
+}
+
+.year-trigger:hover {
+  background: var(--acc);
+  color: #fff;
+}
+
+.year-count {
+  background: var(--acc);
+  color: #fff;
+  font-size: 11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+.year-dropdown-list {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 12px 0;
+  width: 240px;
+  max-height: 300px;
+  overflow-y: auto;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  z-index: 100;
+  backdrop-filter: 12px;
+  -webkit-backdrop-filter: 12px;
+}
+
+.year-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  font-size: 13px;
+}
+
+.year-dropdown-item:hover {
+  background: var(--card-hover);
+}
+
+.year-dropdown-item.active {
+  background: var(--acc);
+  color: #fff;
+}
+
+.year-dropdown-item::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.year-dropdown-item.active::before {
+  background: #fff;
+}
+
+/* Chip de año seleccionado */
+.year-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: var(--acc);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.year-chip .remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.year-chip .remove:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Badge de resultado */
+.filter-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--glass);
+  padding: 8px 16px;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 500;
+  backdrop-filter: 10px;
+  -webkit-backdrop-filter: 10px;
+}
+
+.filter-count-badge .result-count {
+  font-family: var(--disp);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--acc2);
+}
+
+.filter-count-badge .total-count {
+  color: var(--dim);
+  font-size: 13px;
+}
+
+/* Limpiar filtros */
+.clear-filters-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--dim);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: 10px;
+}
+
+.clear-filters-btn:hover {
+  background: var(--card-hover);
+  color: var(--txt);
+}
+
+.clear-filters-btn.active {
+  background: var(--card-hover);
+  color: var(--txt);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .filters-bar {
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 16px;
+  }
+  
+  .filters-separator {
+    display: none;
+  }
+  
+  .year-dropdown-list {
+    position: fixed;
+    top: 80px;
+    right: 16px;
+    width: calc(100% - 32px);
+    max-width: none;
+    max-height: 50vh;
+    border-radius: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .filter-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  
+  .filter-count-badge {
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px;
+  }
+  
+  .year-trigger {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+}

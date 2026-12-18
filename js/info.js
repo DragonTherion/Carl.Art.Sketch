@@ -33,6 +33,10 @@ T.infoImg = function (w) {
     try { let r = await fetch(src, { method: 'HEAD', referrerPolicy: 'no-referrer' }); const l = r.ok && Number(r.headers.get('content-length')); if (l) return l;
       r = await fetch(src, { referrerPolicy: 'no-referrer' }); return r.ok ? (await r.blob()).size : 0; } catch (e) { return 0; }
   })();
-  const p = Promise.all([dim, bytes]).then(([d, b]) => ({ dim: d, bytes: b })); cache.set(key, p); return p;
+  const p = Promise.all([dim, bytes]).then(([d, b]) => ({ dim: d, bytes: b })).catch(err => {
+    console.error('Error en T.infoImg:', err);
+    return { dim: '', bytes: 0 };
+  });
+  cache.set(key, p); return p;
 };
 })(window.TCG);
